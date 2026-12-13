@@ -1,10 +1,12 @@
-/* 两层环境画布共用插图的 418 像素坐标。 */
+/* 环境画布用插图的 418 像素坐标；人物画布用原图 1254 像素坐标，两者正好差 3 倍。 */
 (function () {
   var frame = document.getElementById('plateFrame');
   if (!frame) return;
+  var art = frame.querySelector('.plate__art');
   var air = frame.querySelector('.plate__air').getContext('2d');
-  var steam = frame.querySelector('.plate__steam').getContext('2d');
-  if (!air || !steam) return;
+  var scene = frame.querySelector('.plate__steam').getContext('2d');
+  if (!air || !scene || !art) return;
+  var SCALE = 3;
 
   // 远山和街屋只画一次，透过静态插图的窗格显示。
   var town = document.createElement('canvas');
@@ -208,17 +210,248 @@
         Math.round(185 - i * 23 % 90 - phase * 42), size, size);
     }
 
-    steam.clearRect(196, 140, 50, 38);
-    steam.fillStyle = '#513c29';
+    paintFigure(t);
+  }
+
+  /* ──────────────────────────────────────────────
+     人物与兔子：整张插图在原图分辨率上重画，
+     呼吸只拉伸蒙版内的像素（腰线、桌面不动，越往上抬得越多），
+     眨眼把上睫毛移下来、眼眶内补肤色。蒙版是二值的，接缝处不会出现半透明边。
+     ────────────────────────────────────────────── */
+  var BODIES = [
+    // 智乃：窗框与拱窗之间、腰线以上，头顶最多抬 4 像素
+    { poly: [[668,150],[828,150],[880,190],[893,240],[895,330],[895,735],[668,735]],
+      anchor: 735, amp: 4, period: 4.4, phase: 0 },
+    // 垂耳兔：书本左侧、桌面以上，睡得更沉，起伏更慢
+    { poly: [[124,712],[124,660],[150,610],[195,592],[245,592],[278,612],[299,640],[301,712]],
+      anchor: 705, amp: 3, period: 5.6, phase: 0.35 }
+  ];
+  var EYES = [
+    { erase: [[656,398],[663,395],[672,394],[684,396],[691,401],[695,410],[696,422],[693,429],[686,429],[677,425],[667,417],[658,409]],
+      lash: [656, 394, 697, 409], shift: 14 },
+    { erase: [[733,384],[740,381],[750,379],[766,379],[780,382],[792,385],[798,388],[793,394],[786,397],[779,404],[773,413],[766,420],[756,421],[748,418],[743,410],[739,400],[733,393]],
+      lash: [733, 379, 799, 396], shift: 17 }
+  ];
+  // 长发：发根不动、越到发梢摆得越多，摆动沿发丝往下传。两处都在身体蒙版之外。
+  var HAIRS = [
+    // 右侧垂到椅面的长发
+    { poly: [[880,330],[930,380],[975,450],[1000,520],[1012,600],[1016,700],[1010,790],[990,838],[940,842],[905,800],[895,700],[895,500],[882,400]],
+      root: 330, tip: 840, amp: 6, phase: 0 },
+    // 左脸旁垂到袖口的一缕
+    { poly: [[668,240],[668,560],[650,604],[625,642],[600,642],[588,560],[586,420],[600,320],[630,250]],
+      root: 240, tip: 645, amp: 4, phase: 0.18 }
+  ];
+  var HAIR_PERIOD = 6.2;
+  var HAIR_EDGE = 12;
+  var SKIN = '#faf9f8';
+  var EYE_Y = 405;
+  var CUP_Y = 540;
+  // 一轮 26 秒里的眨眼时刻，其中两处连眨两下；每次眨眼三帧：半闭、全闭、半闭。
+  var BLINKS = [1.2, 5.6, 5.9, 10.3, 14.1, 18.7, 19.0, 22.8];
+  var BLINK_CYCLE = 26;
+  var figureReady = false;
+
+  function canvasOf(w, h) {
+    var c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    var ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    return ctx;
+  }
+
+  function tracePath(ctx, points, dx, dy) {
+    ctx.beginPath();
+    points.forEach(function (p, i) {
+      ctx[i ? 'lineTo' : 'moveTo'](p[0] - dx, p[1] - dy);
+    });
+    ctx.closePath();
+  }
+
+  function buildMask(points) {
+    var xs = points.map(function (p) { return p[0]; });
+    var ys = points.map(function (p) { return p[1]; });
+    var x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
+    var w = Math.max.apply(null, xs) - x, h = Math.max.apply(null, ys) - y;
+    var ctx = canvasOf(w, h);
+    tracePath(ctx, points, x, y);
+    ctx.fill();
+    // 抗锯齿边缘取整为全有或全无，拉伸层与原图在接缝处严丝合缝。
+    var data = ctx.getImageData(0, 0, w, h);
+    for (var i = 3; i < data.data.length; i += 4) data.data[i] = data.data[i] >= 128 ? 255 : 0;
+    ctx.putImageData(data, 0, 0);
+    return { canvas: ctx.canvas, x: x, y: y, w: w, h: h, work: canvasOf(w, h) };
+  }
+
+  function buildLash(box) {
+    var w = box[2] - box[0], h = box[3] - box[1];
+    var ctx = canvasOf(w, h);
+    ctx.drawImage(art, box[0], box[1], w, h, 0, 0, w, h);
+    // 只搬睫毛的深色像素，周围的肤色和发丝留在原处。
+    var data = ctx.getImageData(0, 0, w, h);
+    for (var i = 0; i < data.data.length; i += 4) {
+      if (data.data[i] + data.data[i + 1] + data.data[i + 2] > 420) data.data[i + 3] = 0;
+    }
+    ctx.putImageData(data, 0, 0);
+    // 同形状的肤色剪影，用来抹去原位置的睫毛而不碰压在上面的发丝。
+    var cover = canvasOf(w, h);
+    cover.drawImage(ctx.canvas, 0, 0);
+    cover.globalCompositeOperation = 'source-in';
+    cover.fillStyle = SKIN;
+    cover.fillRect(0, 0, w, h);
+    return { lash: ctx.canvas, cover: cover.canvas };
+  }
+
+  // 位移权重：蒙版内离边缘越远越接近 1，边缘处为 0，摆动的发丝与周围不留断口。
+  function buildHair(hair) {
+    var m = buildMask(hair.poly), w = m.w, h = m.h;
+    var alpha = m.canvas.getContext('2d').getImageData(0, 0, w, h).data;
+    var dist = new Float32Array(w * h);
+    var far = 1e4, i, x, y;
+    for (i = 0; i < w * h; i++) dist[i] = alpha[i * 4 + 3] ? far : 0;
+    // 两遍倒角距离变换，求每个像素到蒙版边缘的近似距离。
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      i = y * w + x;
+      if (!dist[i]) continue;
+      var d = x && y ? dist[i - w - 1] + 1.4 : 0;
+      if (y) d = Math.min(d, dist[i - w] + 1);
+      if (x) d = Math.min(d, dist[i - 1] + 1);
+      if (y && x < w - 1) d = Math.min(d, dist[i - w + 1] + 1.4);
+      dist[i] = x && y && x < w - 1 ? d : 0;
+    }
+    for (y = h - 1; y >= 0; y--) for (x = w - 1; x >= 0; x--) {
+      i = y * w + x;
+      if (!dist[i]) continue;
+      if (x < w - 1) dist[i] = Math.min(dist[i], dist[i + 1] + 1);
+      if (y < h - 1) dist[i] = Math.min(dist[i], dist[i + w] + 1);
+      if (y < h - 1 && x < w - 1) dist[i] = Math.min(dist[i], dist[i + w + 1] + 1.4);
+      if (y < h - 1 && x) dist[i] = Math.min(dist[i], dist[i + w - 1] + 1.4);
+    }
+    for (i = 0; i < w * h; i++) dist[i] = Math.min(1, dist[i] / HAIR_EDGE);
+    var pick = canvasOf(w, h);
+    pick.drawImage(art, m.x, m.y, w, h, 0, 0, w, h);
+    hair.box = m;
+    hair.weight = dist;
+    hair.source = pick.getImageData(0, 0, w, h);
+    hair.output = pick.createImageData(w, h);
+  }
+
+  function drawHair(hair, t) {
+    var m = hair.box, w = m.w, h = m.h, weight = hair.weight;
+    var src = hair.source.data, out = hair.output.data;
+    for (var y = 0; y < h; y++) {
+      var along = Math.max(0, Math.min(1, (m.y + y - hair.root) / (hair.tip - hair.root)));
+      var sway = hair.amp * Math.pow(along, 1.3) *
+        Math.sin(2 * Math.PI * (t / HAIR_PERIOD + hair.phase) - 1.8 * along);
+      for (var x = 0; x < w; x++) {
+        var i = y * w + x;
+        var sx = x - Math.round(sway * weight[i]);
+        if (sx < 0) sx = 0; else if (sx >= w) sx = w - 1;
+        var from = (y * w + sx) * 4, to = i * 4;
+        out[to] = src[from];
+        out[to + 1] = src[from + 1];
+        out[to + 2] = src[from + 2];
+        out[to + 3] = src[from + 3];
+      }
+    }
+    scene.putImageData(hair.output, m.x, m.y);
+  }
+
+  function prepareFigure() {
+    if (figureReady || !art.naturalWidth) return;
+    try {
+      BODIES.forEach(function (b) { b.mask = buildMask(b.poly); });
+      EYES.forEach(function (e) { e.sprite = buildLash(e.lash); });
+      HAIRS.forEach(buildHair);
+    } catch (err) {
+      return; // 取不到像素时保留原图，只是不动。
+    }
+    figureReady = true;
+    sync();
+    frame.classList.add('is-live');
+  }
+
+  function breath(body, t) {
+    var u = (t / body.period + body.phase) % 1;
+    return Math.round(body.amp * (0.5 - 0.5 * Math.cos(2 * Math.PI * u)));
+  }
+
+  // 拉伸后某一高度实际上移的像素数。
+  function liftAt(body, lift, y) {
+    return Math.round(lift * (body.anchor - y) / (body.anchor - body.mask.y));
+  }
+
+  function drawBody(body, lift) {
+    if (!lift) return;
+    var m = body.mask, work = m.work, above = body.anchor - m.y, below = m.y + m.h - body.anchor;
+    work.clearRect(0, 0, m.w, m.h);
+    work.drawImage(art, m.x, m.y, m.w, above, 0, -lift, m.w, above + lift);
+    if (below > 0) work.drawImage(art, m.x, body.anchor, m.w, below, 0, above, m.w, below);
+    work.globalCompositeOperation = 'destination-in';
+    work.drawImage(m.canvas, 0, 0);
+    work.globalCompositeOperation = 'source-over';
+    // 先挖掉蒙版内的原图，再放入拉伸后的像素，不留重影。
+    scene.globalCompositeOperation = 'destination-out';
+    scene.drawImage(m.canvas, m.x, m.y);
+    scene.globalCompositeOperation = 'source-over';
+    scene.drawImage(work.canvas, m.x, m.y);
+  }
+
+  function blinkLevel(t) {
+    var at = t % BLINK_CYCLE;
+    for (var i = 0; i < BLINKS.length; i++) {
+      var step = Math.floor((at - BLINKS[i]) * 10 + 1e-6);
+      if (step >= 0 && step < 3) return step === 1 ? 1 : 0.5;
+    }
+    return 0;
+  }
+
+  function drawEyes(level, lift) {
+    if (!level) return;
+    EYES.forEach(function (e) {
+      var s = Math.round(e.shift * level);
+      var mid = Math.round((e.lash[1] + e.lash[3]) / 2);
+      scene.save();
+      scene.translate(0, -lift);
+      scene.drawImage(e.sprite.cover, e.lash[0], e.lash[1]);
+      tracePath(scene, e.erase, 0, 0);
+      scene.clip();
+      scene.fillStyle = SKIN;
+      // 眼眶内从睫毛带中线往下补肤色：半闭只到睫毛新位置，全闭盖住整个眼眶。
+      scene.fillRect(e.lash[0], mid, e.lash[2] - e.lash[0], level < 1 ? e.lash[3] + s - mid : 60);
+      scene.restore();
+      scene.drawImage(e.sprite.lash, e.lash[0], e.lash[1] + s - lift);
+    });
+  }
+
+  function drawSteam(t, lift) {
+    scene.setTransform(SCALE, 0, 0, SCALE, 0, -lift);
+    scene.fillStyle = '#513c29';
     for (var strand = 0; strand < 2; strand++) {
       for (var h = 0; h < 34; h++) {
         var u = (t / 3.6 + strand / 2 - h / 32 + 1) % 1;
-        steam.globalAlpha = 0.58 * (1 - h / 34) * Math.pow(Math.sin(u * Math.PI), 2);
+        scene.globalAlpha = 0.58 * (1 - h / 34) * Math.pow(Math.sin(u * Math.PI), 2);
         var drift = Math.sin(h / 4 - 2 * t + strand) * (1 + h / 10);
         // 在下巴高度前向左散开，避开脸部轮廓。
-        steam.fillRect(Math.round(231 + strand * 6 + drift - Math.min(h * 0.86, 21)), 175 - h, 3, 1);
+        scene.fillRect(Math.round(231 + strand * 6 + drift - Math.min(h * 0.86, 21)), 175 - h, 3, 1);
       }
     }
+    scene.globalAlpha = 1;
+    scene.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  function paintFigure(t) {
+    if (!figureReady) return;
+    var girl = BODIES[0];
+    var lift = breath(girl, t);
+    scene.imageSmoothingEnabled = false;
+    scene.clearRect(0, 0, scene.canvas.width, scene.canvas.height);
+    scene.drawImage(art, 0, 0);
+    // 头发整块替换像素，先画；身体蒙版、眼睛和热气随后叠在上面。
+    HAIRS.forEach(function (hair) { drawHair(hair, t); });
+    BODIES.forEach(function (b, i) { drawBody(b, i ? breath(b, t) : lift); });
+    drawEyes(blinkLevel(t), liftAt(girl, lift, EYE_Y));
+    drawSteam(t, liftAt(girl, lift, CUP_Y));
   }
 
   var visible = true;
@@ -244,6 +477,8 @@
     }).observe(frame);
   }
   resize();
+  if (art.complete) prepareFigure();
+  else art.addEventListener('load', prepareFigure);
 })();
 
 /* ──────────────────────────────────────────────

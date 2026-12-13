@@ -90,14 +90,18 @@
   :root {
     --split-left: 60%;
     --split-right: 40%;
-  }
-
-  .hero-pane .hero-title {
-    font-size: min(6.65vw, 50px);
+    --page-title-size: min(6.65vw, 50px);
   }
 }
 
 /* Mobile: ≤ 720px */
+@media (max-width: 720px) {
+  :root {
+    /* 手机大标题：390 宽时 40px，更窄时随宽度缩小 */
+    --page-title-size: clamp(32px, 10.3vw, 40px);
+  }
+}
+
 @media (max-width: 720px) {
   :root {
     --page-top: 28px;

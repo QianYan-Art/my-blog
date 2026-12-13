@@ -41,6 +41,8 @@
 
   /* ── Typography ─────────────────────────────────────── */
   --font-ui: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  /* 各页大标题（首页、文章、项目、关于、404）共用一个字号，按宽度在 layout.css 里分档。 */
+  --page-title-size: clamp(50px, 5vw, 90px);
   --font-display: "Newsreader", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
   --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
 

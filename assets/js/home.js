@@ -16,7 +16,6 @@
 
   function fitTextBlock(target, options) {
     if (!target) return;
-    var max = options.max;
     var min = options.min;
     var step = options.step || 1;
 
@@ -24,6 +23,9 @@
     target.style.letterSpacing = '';
 
     if (window.innerWidth > 720) return;
+
+    // 上限取样式表里各页统一的标题字号，只在放不下时才缩小。
+    var max = parseFloat(getComputedStyle(target).fontSize);
 
     var size = max;
     target.style.fontSize = size + 'px';
@@ -43,7 +45,7 @@
   }
 
   function fitHeroTitles() {
-    fitTextBlock(document.querySelector('.hero-title'), { max: 48, min: 30, step: 1 });
+    fitTextBlock(document.querySelector('.hero-title'), { min: 30, step: 1 });
   }
 
   /* 首页跨栏对齐：
