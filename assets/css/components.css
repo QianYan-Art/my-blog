@@ -39,7 +39,7 @@
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.22em;
-  color: var(--mist);
+  color: var(--mist-soft);
   margin-left: var(--space-3);
   text-transform: uppercase;
   white-space: nowrap;
@@ -47,7 +47,7 @@
 
 .site-nav__links {
   display: flex;
-  gap: clamp(20px, 2.4vw, 36px);
+  gap: clamp(10px, 1.2vw, 18px);
   margin-left: auto;
 }
 
@@ -57,11 +57,12 @@
   place-items: center;
   min-width: 44px;
   min-height: 44px;
-  font: 400 var(--text-control)/1 var(--font-mono);
+  font: 400 13px/1 var(--font-mono);
   letter-spacing: 0.13em;
   /* 末字后的字距由左侧补齐，文字与下划线保持居中 */
   padding-left: 0.13em;
-  color: var(--lead);
+  /* 淡墨：让纸纹透出来，像写在纸上而不是浮在纸面 */
+  color: rgba(var(--ink-rgb), 0.56);
   position: relative;
 }
 
@@ -90,17 +91,30 @@
 
 .site-nav__github {
   font-family: var(--font-mono);
-  font-size: var(--text-control);
+  font-size: 13px;
   min-height: 44px;
   letter-spacing: 0.13em;
-  color: var(--lead);
+  color: rgba(var(--ink-rgb), 0.56);
   text-decoration: none;
   position: relative;
   text-transform: lowercase;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: clamp(20px, 2.4vw, 36px);
+  margin-left: clamp(14px, 1.6vw, 24px);
+  padding-left: clamp(14px, 1.6vw, 24px);
+}
+
+/* 站内栏目与站外链接之间的一道细竖线。 */
+.site-nav__github::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 16px;
+  margin-top: -8px;
+  background: var(--line-strong);
 }
 
 .site-nav__github-mobile {
@@ -1128,12 +1142,13 @@
 /* ---- 文章展示页 ---- */
 
 .site-nav__links a[aria-current] {
-  color: var(--ink);
+  color: rgba(var(--ink-rgb), 0.9);
 }
 
+/* 当前栏目用墨色细线，与导航下方的朱砂长线区分开 */
 .site-nav__links a[aria-current]::after {
   transform: scaleX(1);
-  background: var(--verm);
+  background: var(--ink);
 }
 
 

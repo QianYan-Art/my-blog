@@ -294,9 +294,30 @@ function plainSummary(markdown) {
     .replace(/\$\$[\s\S]*?\$\$/g, " ")
     .replace(/<!--[\s\S]*?-->/g, " ");
 
+  // 文档头字段：前者是元数据，后者是对全文的介绍。
+  const META_FIELD = /^(?:\*{2})?(?:记录日期|最后更新(?:日期)?|更新日期|已归档|现行指引|现网指引|性质|注|适用(?:服务器|主机|对象)|关联[^：:*]{0,8}|脱敏约定|记录对象|记录性质|占位符|来源|作者|状态)(?:\*{2})?\s*[:：]/;
+  const INTRO_FIELD = /^(?:\*{2})?(?:文档定位|适用范围|范围|简介|说明|概述|摘要|目的|目标|核心目标)(?:\*{2})?\s*[:：]\s*/;
+  // 文档头里的“短标签：值”行；标签不含空格和英文冒号前的网址。
+  const LABELED_LINE = /^(?:\*{2})?(?!https?\b)([^\s:：*]{1,8})(?:\*{2})?\s*[:：]\s*(.*)$/;
+
+  // 判断文档头里的一行：返回 null 表示元数据（跳过），否则返回去掉标签后的正文与是否为明确的介绍字段。
+  function readHeaderLine(line) {
+    if (META_FIELD.test(line) || /^<?https?:\/\/\S+$/.test(line)) return null;
+    if (INTRO_FIELD.test(line)) {
+      const value = line.replace(INTRO_FIELD, "");
+      // “范围：内部目录”这类短标签不是介绍。
+      return value.replace(/\*/g, "").length < 8 ? null : { text: value, explicit: true };
+    }
+    const labeled = line.match(LABELED_LINE);
+    if (!labeled) return { text: line, explicit: false };
+    // 其他字段：值较短或以日期、数字开头的是元数据（日期、操作者、机器配置等）；值是一段完整说明的，去掉标签后保留。
+    const value = labeled[2].replace(/[*`]/g, "").trim();
+    return value.length < 40 || /^\d/.test(value) ? null : { text: value, explicit: false };
+  }
+
   // 逐行筛掉结构性语法（标题/表格/分隔线）。
   // 第一遍只取正文段落行（列表/引用行常是目录式碎片，拼进摘要很乱）；
-  // 不够长再第二遍补列表/引用行兜底。
+  // 找不到正文段落时再第二遍补列表/引用行兜底。
   function collectLines(includeListLines) {
     const collected = [];
     for (const rawLine of body.split(/\r?\n/)) {
@@ -305,22 +326,49 @@ function plainSummary(markdown) {
       if (/^#{1,6}\s/.test(line)) continue;        // 标题行
       if (/^\|.*\|/.test(line)) continue;          // 表格行
       if (/^[-=*_]{3,}$/.test(line)) continue;     // 分隔线
+      if (/^[^\s:：]{1,12}[:：]$/.test(line.replace(/\*/g, ""))) continue; // 只有标签的行
       const isListOrQuote = /^(>\s?|[-*+]\s+|\d+[.)]\s+)/.test(line);
       if (isListOrQuote && !includeListLines) continue;
       line = line
         .replace(/^>\s?/, "")                       // 引用
         .replace(/^[-*+]\s+/, "")                   // 无序列表
         .replace(/^\d+[.)]\s+/, "");               // 有序列表
-      // 文档头只用作元数据，保留正文中同名字段。
-      if (!collected.length && /^(?:\*{2})?(?:记录日期|最后更新(?:日期)?|更新日期|适用范围|范围)(?:\*{2})?\s*[:：]/.test(line)) continue;
+      // 正文开始前的字段行按文档头规则处理，正文中的同名字段保留。
+      if (!collected.length) {
+        const header = readHeaderLine(line);
+        if (!header || header.explicit) continue;
+        line = header.text;
+      }
       collected.push(line);
       if (collected.join(" ").length >= 140) break;
     }
     return collected;
   }
 
-  let parts = collectLines(false);
-  if (parts.join(" ").length < 40) parts = collectLines(true);
+  // 文档头：总标题之后、第一个二级标题或分隔线之前的部分。
+  let explicitIntro = false;
+  function collectIntro() {
+    const collected = [];
+    for (const rawLine of body.split(/\r?\n/)) {
+      let line = rawLine.trim();
+      if (/^#{2,6}\s/.test(line) || /^[-=*_]{3,}$/.test(line)) break;
+      if (!line || /^#\s/.test(line) || /^\|.*\|/.test(line)) continue;
+      line = line.replace(/^>\s?/, "").trim();
+      // 列表项与只有标签的行（如“**适用场景**：”）不是介绍段。
+      if (!line || /^([-*+]|\d+[.)])\s+/.test(line) || /^[^\s:：]{1,12}[:：]$/.test(line.replace(/\*/g, ""))) continue;
+      const header = readHeaderLine(line);
+      if (!header) continue;
+      if (header.explicit) explicitIntro = true;
+      collected.push(header.text);
+      if (collected.join(" ").length >= 140) break;
+    }
+    return collected;
+  }
+
+  let parts = collectIntro();
+  if (!explicitIntro && parts.join(" ").length < 30) parts = collectLines(false);
+  // 正文一段都没有时，才退而用列表与引用行。
+  if (!parts.length) parts = collectLines(true);
 
   // 行内语法清洗：图片/链接/行内代码/行内公式/强调符
   const text = parts.join(" ")
@@ -333,18 +381,26 @@ function plainSummary(markdown) {
     .trim();
 
   if (!text) return "这篇文章来自千颜的私有知识库，已在同步阶段生成静态索引。";
-  if (text.length <= 110) return text;
+  return truncateSummary(text);
+}
 
-  // 优先在句界收尾，避免硬截断后半句悬空；找不到句界再退而求其次用逗号/顿号，最后才加省略号
-  const window = text.slice(0, 110);
-  const sentenceEnd = Math.max(
-    window.lastIndexOf("。"), window.lastIndexOf("！"), window.lastIndexOf("？"),
-    window.lastIndexOf("."), window.lastIndexOf("!"), window.lastIndexOf("?")
-  );
-  if (sentenceEnd >= 50) return window.slice(0, sentenceEnd + 1);
-  const clauseEnd = Math.max(window.lastIndexOf("，"), window.lastIndexOf("、"), window.lastIndexOf(","), window.lastIndexOf(";"), window.lastIndexOf("；"));
-  if (clauseEnd >= 50) return window.slice(0, clauseEnd) + "……";
-  return window.slice(0, 108) + "……";
+// 摘要统一控制在约 80 到 110 字，卡片上的行数因此大致一致。
+// 只在中文句末标点、或后面跟空格的英文句末标点处断句，避免把 com.example 这类名字里的点当成句号。
+const SUMMARY_MAX = 110;
+const SUMMARY_MIN = 80;
+
+function truncateSummary(text) {
+  if (text.length <= SUMMARY_MAX) return text;
+  const window = text.slice(0, SUMMARY_MAX);
+  let sentenceEnd = -1;
+  for (let i = 0; i < window.length; i += 1) {
+    const char = window[i];
+    if ("。！？".includes(char) || (".!?".includes(char) && /\s/.test(text[i + 1] || ""))) sentenceEnd = i;
+  }
+  if (sentenceEnd + 1 >= SUMMARY_MIN) return window.slice(0, sentenceEnd + 1);
+  const clauseEnd = Math.max(window.lastIndexOf("，"), window.lastIndexOf("、"), window.lastIndexOf("；"), window.lastIndexOf(", "), window.lastIndexOf("; "));
+  if (clauseEnd >= SUMMARY_MIN) return window.slice(0, clauseEnd) + "……";
+  return text.slice(0, SUMMARY_MAX - 10).trimEnd() + "……";
 }
 
 function parseDateValue(value) {
@@ -470,9 +526,9 @@ function renderPost(article, markdown) {
       svg: { fontCache: "global" }
     };
   </script>
-  <script defer src="/assets/vendor/mathjax/tex-svg.js?v=20261213"></script>` : "";
+  <script defer src="/assets/vendor/mathjax/tex-svg.js?v=20261213c"></script>` : "";
   const highlightAsset = content.includes("<pre><code")
-    ? `<script src="/assets/vendor/highlight/highlight.min.js?v=20261213"></script>`
+    ? `<script src="/assets/vendor/highlight/highlight.min.js?v=20261213c"></script>`
     : "";
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -484,12 +540,12 @@ function renderPost(article, markdown) {
   <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg?v=20260526a">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png?v=20260526a">
   <link rel="shortcut icon" href="/assets/img/favicon-32.png?v=20260526a">
-  <link rel="stylesheet" href="/assets/css/fonts.css?v=20261213">
-  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261213">
-  <link rel="stylesheet" href="/assets/css/base.css?v=20261213">
-  <link rel="stylesheet" href="/assets/css/layout.css?v=20261213">
-  <link rel="stylesheet" href="/assets/css/components.css?v=20261213">
-  <link rel="stylesheet" href="/assets/css/motion.css?v=20261213">
+  <link rel="stylesheet" href="/assets/css/fonts.css?v=20261213c">
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261213c">
+  <link rel="stylesheet" href="/assets/css/base.css?v=20261213c">
+  <link rel="stylesheet" href="/assets/css/layout.css?v=20261213c">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261213c">
+  <link rel="stylesheet" href="/assets/css/motion.css?v=20261213c">
   ${mathAssets}
 </head>
 <body class="page page--articles">
@@ -529,9 +585,9 @@ function renderPost(article, markdown) {
       </div>
     </div>
   </footer>
-  <script src="/assets/js/home.js?v=20261213"></script>
+  <script src="/assets/js/home.js?v=20261213c"></script>
   ${highlightAsset}
-  <script src="/assets/js/post.js?v=20261213"></script>
+  <script src="/assets/js/post.js?v=20261213c"></script>
 </body>
 </html>`;
 }

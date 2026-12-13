@@ -320,83 +320,81 @@
 }
 
 .page--articles .article-pagination__nav,
-.page--articles .article-pagination__page,
-.page--articles .article-pagination__size select {
-  min-width: 32px;
-  min-height: 32px;
-  box-sizing: border-box;
-  border: 1px solid var(--line-strong);
-  border-radius: 0;
-  background: rgba(var(--paper-rgb), 0.28);
-  color: var(--lead);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0;
-  line-height: 1;
-  cursor: pointer;
-  transition: color 0.25s var(--ease-ink), border-color 0.25s var(--ease-ink), background-color 0.25s var(--ease-ink), transform 0.25s var(--ease-ink);
-}
-
-.page--articles .article-pagination__nav,
 .page--articles .article-pagination__page {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 7px 9px;
+  min-width: 32px;
+  min-height: 40px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--lead);
+  font: 400 13px/1 var(--font-mono);
+  letter-spacing: .04em;
+  cursor: pointer;
+  transition: color .25s var(--ease-ink);
+}
+
+/* 当前页与分类页签同一笔朱砂：两头收尖，切页时从中间展开。 */
+.page--articles .article-pagination__page::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 18px;
+  height: 2px;
+  margin-left: -9px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(var(--verm-rgb), .25), var(--verm) 30%, var(--verm) 70%, rgba(var(--verm-rgb), .25));
+  transform: scaleX(0);
+  transition: transform .36s cubic-bezier(.65, 0, .25, 1);
+}
+
+.page--articles .article-pagination__page.is-current {
+  color: var(--ink);
+  cursor: default;
+}
+
+.page--articles .article-pagination__page.is-current::after {
+  transform: scaleX(1);
+  animation: page-ink .42s cubic-bezier(.65, 0, .25, 1);
+}
+
+@keyframes page-ink {
+  from { transform: scaleX(0); }
 }
 
 :where(.can-hover) .page--articles .article-pagination__nav:hover:not(:disabled),
 :where(.can-hover) .page--articles .article-pagination__page:hover:not(.is-current) {
-  border-color: var(--verm);
   color: var(--verm);
 }
 
-.page--articles .article-pagination__page.is-current {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
+.page--articles .article-pagination__nav {
+  font-size: 15px;
 }
 
 .page--articles .article-pagination__nav:disabled {
   color: var(--hair);
-  cursor: not-allowed;
-  opacity: 0.7;
+  cursor: default;
 }
 
 .page--articles .article-pagination__ellipsis {
-  min-width: 16px;
-  color: var(--mist);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  text-align: center;
-  user-select: none;
-}
-
-.page--articles .article-pagination__size {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  margin-left: 6px;
+  justify-content: center;
+  min-width: 20px;
   color: var(--mist);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0;
-  white-space: nowrap;
-}
-
-.page--articles .article-pagination__size select {
-  min-width: 56px;
-  padding: 7px 8px;
-  color: var(--ink);
-  letter-spacing: 0;
+  font: 400 13px/1 var(--font-mono);
+  user-select: none;
 }
 
 .page--articles .article-pagination__nav:focus-visible,
 .page--articles .article-pagination__page:focus-visible,
-.page--articles .article-pagination__size select:focus-visible,
 .page--articles .article-search__clear:focus-visible {
-  outline: 2px solid var(--verm);
-  outline-offset: 3px;
+  outline: 1px solid var(--verm);
+  outline-offset: 2px;
 }
 
 .page--articles .article-pagination__sr-only {
@@ -419,17 +417,7 @@
 
   .page--articles .article-pagination__controls {
     width: 100%;
-    justify-content: flex-start;
-  }
-
-  .page--articles .article-pagination__size {
-    margin-left: auto;
-  }
-
-  .page--articles .article-pagination__nav,
-  .page--articles .article-pagination__page,
-  .page--articles .article-pagination__size select {
-    min-height: 40px;
+    justify-content: space-between;
   }
 }
 

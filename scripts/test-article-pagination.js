@@ -202,8 +202,7 @@ function createHarness(options) {
     summary: ['p', 'articlePaginationSummary', 'article-pagination__summary'],
     prev: ['button', 'articlePaginationPrev', 'article-pagination__nav'],
     pages: ['nav', 'articlePaginationPages', 'article-pagination__pages'],
-    next: ['button', 'articlePaginationNext', 'article-pagination__nav'],
-    pageSize: ['select', 'articlePageSize', '']
+    next: ['button', 'articlePaginationNext', 'article-pagination__nav']
   };
 
   Object.entries(ids).forEach(([name, [tag, id, className]]) => {
@@ -215,7 +214,6 @@ function createHarness(options) {
   document.searchClear = document.searchClear;
   document.paginationPages = document.pages;
   document.pagination.hidden = true;
-  document.pageSize.value = '20';
   document.prev.dataset.paginationAction = 'prev';
   document.next.dataset.paginationAction = 'next';
 
@@ -281,17 +279,15 @@ async function flush() {
 }
 
 function testPurePaginationAndSearch() {
-  assert.strictEqual(paginationApi.DEFAULT_PAGE_SIZE, 20);
-  assert.deepStrictEqual(Array.from(paginationApi.PAGE_SIZE_OPTIONS), [10, 20, 50]);
-  assert.strictEqual(paginationApi.normalizePageSize('15'), 20);
-  assert.strictEqual(paginationApi.getPageCount(0, 20), 0);
-  assert.strictEqual(paginationApi.getPageCount(45, 20), 3);
+  assert.strictEqual(paginationApi.PAGE_SIZE, 12);
+  assert.strictEqual(paginationApi.getPageCount(0), 0);
+  assert.strictEqual(paginationApi.getPageCount(45), 4);
   assert.strictEqual(paginationApi.clampPage(99, 3), 3);
   assert.strictEqual(paginationApi.clampPage('bad', 3), 1);
 
   const items = Array.from({ length: 45 }, (_, index) => index + 1);
-  assert.deepStrictEqual(Array.from(paginationApi.getPageItems(items, 1, 20)), items.slice(0, 20));
-  assert.deepStrictEqual(Array.from(paginationApi.getPageItems(items, 3, 20)), items.slice(40));
+  assert.deepStrictEqual(Array.from(paginationApi.getPageItems(items, 1)), items.slice(0, 12));
+  assert.deepStrictEqual(Array.from(paginationApi.getPageItems(items, 4)), items.slice(36));
   assert.deepStrictEqual(Array.from(paginationApi.getPaginationItems(1, 10)), [1, 2, 3, 'ellipsis', 10]);
   assert.deepStrictEqual(Array.from(paginationApi.getPaginationItems(5, 10)), [1, 'ellipsis', 4, 5, 6, 'ellipsis', 10]);
   assert.deepStrictEqual(Array.from(paginationApi.getPaginationItems(10, 10)), [1, 'ellipsis', 8, 9, 10]);
@@ -303,7 +299,6 @@ function testPurePaginationAndSearch() {
 
   const encoded = paginationApi.serializeListState({
     page: 3,
-    pageSize: 50,
     year: '2025',
     query: ' Deploy ',
     active: '服务器记录'
@@ -313,11 +308,10 @@ function testPurePaginationAndSearch() {
     year: '2025',
     query: 'deploy',
     active: '服务器记录',
-    page: 3,
-    pageSize: 50
+    page: 3
   });
   assert.strictEqual(paginationApi.parseListState('?q=').hasUrlState, true);
-  assert.strictEqual(paginationApi.parseListState('?size=15').pageSize, 20);
+  assert.strictEqual(paginationApi.serializeListState(paginationApi.parseListState('?size=24&page=2')), 'page=2', '旧链接里的每页数量参数被忽略');
   assert.doesNotThrow(() => paginationApi.parseListState('?q=%'));
   assert.strictEqual(paginationApi.parseListState('?q=%').query, '%');
 }
@@ -330,38 +324,34 @@ async function testBrowserPaginationAndSearch() {
 
   assert.ok(harness.document.grid.innerHTML.includes('本地博客维护。'));
   assert.ok(!harness.document.grid.innerHTML.includes('记录日期'), '旧索引卡片不应重复显示文档日期');
-  assert.strictEqual(harness.document.summary.textContent, '共 45 篇 · 第 1 / 3 页 · 显示 1-20 篇');
+  assert.strictEqual(harness.document.summary.textContent, '共 45 篇 · 第 1 / 4 页 · 显示 1-12 篇');
   assert.strictEqual(harness.document.prev.disabled, true);
   assert.strictEqual(harness.document.next.disabled, false);
-  assert.ok(harness.document.grid.innerHTML.includes('文章 1'));
-  assert.ok(!harness.document.grid.innerHTML.includes('文章 21'));
+  assert.ok(harness.document.grid.innerHTML.includes('文章 12'));
+  assert.ok(!harness.document.grid.innerHTML.includes('文章 13'));
 
   harness.document.pagination.dispatch('click', { target: harness.document.next });
-  assert.strictEqual(harness.document.summary.textContent, '共 45 篇 · 第 2 / 3 页 · 显示 21-40 篇');
-  assert.ok(harness.document.grid.innerHTML.includes('文章 21'));
-  assert.ok(!harness.document.grid.innerHTML.includes('文章 1'));
-
-  harness.document.pageSize.value = '10';
-  harness.document.pageSize.dispatch('change', { target: harness.document.pageSize });
-  assert.strictEqual(harness.document.summary.textContent, '共 45 篇 · 第 1 / 5 页 · 显示 1-10 篇');
+  assert.strictEqual(harness.document.summary.textContent, '共 45 篇 · 第 2 / 4 页 · 显示 13-24 篇');
+  assert.ok(harness.document.grid.innerHTML.includes('文章 13'));
+  assert.ok(!harness.document.grid.innerHTML.includes('文章 12'));
 
   const page3 = harness.document.pages.querySelector('[data-page="3"]');
   harness.document.pagination.dispatch('click', { target: page3 });
-  assert.strictEqual(harness.document.summary.textContent, '共 45 篇 · 第 3 / 5 页 · 显示 21-30 篇');
+  assert.strictEqual(harness.document.summary.textContent, '共 45 篇 · 第 3 / 4 页 · 显示 25-36 篇');
 
   const serverFilter = harness.document.filters.querySelectorAll('.article-filter')
     .find((button) => button.dataset.filter === '服务器记录');
   harness.document.filters.dispatch('click', { target: serverFilter });
-  assert.strictEqual(harness.document.summary.textContent, '共 15 篇 · 第 1 / 2 页 · 显示 1-10 篇');
+  assert.strictEqual(harness.document.summary.textContent, '共 15 篇 · 第 1 / 2 页 · 显示 1-12 篇');
 
   harness.document.pagination.dispatch('click', { target: harness.document.next });
   harness.document.searchInput.value = '服务';
   harness.document.searchInput.dispatch('compositionstart');
   harness.document.searchInput.value = '服务';
   harness.document.searchInput.dispatch('input', { isComposing: true });
-  assert.strictEqual(harness.document.summary.textContent, '共 15 篇 · 第 2 / 2 页 · 显示 11-15 篇');
+  assert.strictEqual(harness.document.summary.textContent, '共 15 篇 · 第 2 / 2 页 · 显示 13-15 篇');
   harness.document.searchInput.dispatch('compositionend');
-  assert.strictEqual(harness.document.summary.textContent, '共 15 篇 · 第 1 / 2 页 · 显示 1-10 篇');
+  assert.strictEqual(harness.document.summary.textContent, '共 15 篇 · 第 1 / 2 页 · 显示 1-12 篇');
 
   harness.document.searchInput.blur();
   harness.document.searchInput.dispatch('blur');
@@ -408,8 +398,6 @@ async function testStateRestoreAndEmptyResult() {
   const storage = new MemoryStorage();
   const first = createHarness({ articles: makeArticles(), storage });
   await flush();
-  first.document.pageSize.value = '10';
-  first.document.pageSize.dispatch('change', { target: first.document.pageSize });
   first.document.pagination.dispatch('click', { target: first.document.next });
   first.document.searchInput.value = '文章';
   first.document.searchInput.dispatch('input');
@@ -421,14 +409,15 @@ async function testStateRestoreAndEmptyResult() {
   const restored = createHarness({ articles: makeArticles(), storage });
   await flush();
   assert.strictEqual(restored.document.searchInput.value, '文章');
-  assert.strictEqual(restored.document.summary.textContent, '共 45 篇 · 第 2 / 5 页 · 显示 11-20 篇');
+  assert.strictEqual(restored.document.summary.textContent, '共 45 篇 · 第 2 / 4 页 · 显示 13-24 篇');
 
   const fromUrl = createHarness({
     articles: makeArticles(),
-    search: '?page=3&size=10&q=%E6%96%87%E7%AB%A0'
+    search: '?page=3&size=24&q=%E6%96%87%E7%AB%A0'
   });
   await flush();
-  assert.strictEqual(fromUrl.document.summary.textContent, '共 45 篇 · 第 3 / 5 页 · 显示 21-30 篇');
+  assert.strictEqual(fromUrl.document.summary.textContent, '共 45 篇 · 第 3 / 4 页 · 显示 25-36 篇');
+  assert.ok(!fromUrl.location.search.includes('size='), '旧链接的每页数量参数应从地址栏清掉');
 
   const empty = createHarness({
     articles: makeArticles(),
@@ -454,7 +443,7 @@ async function testStateRestoreAndEmptyResult() {
 async function testSessionStorageGetterFailure() {
   const disabled = createHarness({ articles: makeArticles(), storageGetterThrows: true });
   await flush();
-  assert.strictEqual(disabled.document.summary.textContent, '共 45 篇 · 第 1 / 3 页 · 显示 1-20 篇');
+  assert.strictEqual(disabled.document.summary.textContent, '共 45 篇 · 第 1 / 4 页 · 显示 1-12 篇');
   const articleLink = new FakeElement(disabled.document, 'a', '', 'article-card__link');
   articleLink.isArticleLink = true;
   assert.doesNotThrow(() => disabled.document.grid.dispatch('click', { target: articleLink }));

@@ -2,8 +2,8 @@
   var api = factory(root && root.document ? root.document : null, root || {});
   if (root) root.ArticleList = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function(doc, win) {
-  var DEFAULT_PAGE_SIZE = 20;
-  var PAGE_SIZE_OPTIONS = [10, 20, 50];
+  // 卡片每行 1、2 或 3 张，每页 12 篇在各宽度下都能排满整行。
+  var PAGE_SIZE = 12;
   var RETURN_STATE_KEY = 'qianyan.article-list-state';
 
   var grid = doc && doc.getElementById ? doc.getElementById('articleGrid') : null;
@@ -17,7 +17,6 @@
   var paginationPrev = doc && doc.getElementById ? doc.getElementById('articlePaginationPrev') : null;
   var paginationPages = doc && doc.getElementById ? doc.getElementById('articlePaginationPages') : null;
   var paginationNext = doc && doc.getElementById ? doc.getElementById('articlePaginationNext') : null;
-  var pageSizeSelect = doc && doc.getElementById ? doc.getElementById('articlePageSize') : null;
   /** @type {Array<Record<string, any>>} 文章索引数据。 */
   var articles = [];
   /** @type {Array<Record<string, any>>} 当前筛选结果。 */
@@ -29,7 +28,6 @@
   var year = '';
   var active = 'all';
   var query = '';
-  var pageSize = DEFAULT_PAGE_SIZE;
   var currentPage = 1;
   var isComposing = false;
   var loadError = false;
@@ -90,14 +88,9 @@
     return Number.isFinite(number) && number >= 1 ? Math.floor(number) : 1;
   }
 
-  function normalizePageSize(value) {
-    var number = Number(value);
-    return PAGE_SIZE_OPTIONS.indexOf(number) === -1 ? DEFAULT_PAGE_SIZE : number;
-  }
-
-  function getPageCount(total, size) {
+  function getPageCount(total) {
     var safeTotal = Math.max(0, Number(total) || 0);
-    return Math.ceil(safeTotal / normalizePageSize(size));
+    return Math.ceil(safeTotal / PAGE_SIZE);
   }
 
   function clampPage(value, totalPages) {
@@ -107,12 +100,11 @@
     return Math.min(page, safeTotalPages);
   }
 
-  function getPageItems(items, page, size) {
+  function getPageItems(items, page) {
     var source = Array.isArray(items) ? items : [];
-    var safeSize = normalizePageSize(size);
-    var safePage = clampPage(page, getPageCount(source.length, safeSize));
-    var start = (safePage - 1) * safeSize;
-    return source.slice(start, start + safeSize);
+    var safePage = clampPage(page, getPageCount(source.length));
+    var start = (safePage - 1) * PAGE_SIZE;
+    return source.slice(start, start + PAGE_SIZE);
   }
 
   function getPaginationItems(page, totalPages) {
@@ -180,7 +172,7 @@
 
   function parseListState(search) {
     var params = readSearchParams(search);
-    var hasState = ['q', 'category', 'page', 'size', 'year'].some(function(key) {
+    var hasState = ['q', 'category', 'page', 'year'].some(function(key) {
       return params.has(key);
     });
     var category = params.has('category') ? String(params.get('category') || '') : 'all';
@@ -189,8 +181,7 @@
       year: params.get('year') || '',
       query: params.has('q') ? normalizeText(params.get('q')) : '',
       active: category || 'all',
-      page: params.has('page') ? normalizePageNumber(params.get('page')) : 1,
-      pageSize: params.has('size') ? normalizePageSize(params.get('size')) : DEFAULT_PAGE_SIZE
+      page: params.has('page') ? normalizePageNumber(params.get('page')) : 1
     };
   }
 
@@ -199,12 +190,10 @@
     var parts = [''];
     parts.pop();
     var safePage = normalizePageNumber(source.page);
-    var safeSize = normalizePageSize(source.pageSize == null ? source.size : source.pageSize);
     var safeQuery = normalizeText(source.query);
     var safeCategory = String(source.active || source.category || 'all');
     if (/^\d{4}$/.test(source.year)) parts.push('year=' + source.year);
     if (safePage > 1) parts.push('page=' + encodeURIComponent(String(safePage)));
-    if (safeSize !== DEFAULT_PAGE_SIZE) parts.push('size=' + encodeURIComponent(String(safeSize)));
     if (safeQuery) parts.push('q=' + encodeURIComponent(safeQuery));
     if (safeCategory && safeCategory !== 'all') parts.push('category=' + encodeURIComponent(safeCategory));
     return parts.join('&');
@@ -372,7 +361,7 @@
   function renderPagination() {
     if (!pagination) return;
     var total = visibleArticles.length;
-    var totalPages = getPageCount(total, pageSize);
+    var totalPages = getPageCount(total);
     currentPage = clampPage(currentPage, totalPages);
     pagination.hidden = false;
 
@@ -380,13 +369,12 @@
       if (!total) {
         paginationSummary.textContent = '共 0 篇';
       } else {
-        var start = (currentPage - 1) * pageSize + 1;
-        var end = Math.min(currentPage * pageSize, total);
+        var start = (currentPage - 1) * PAGE_SIZE + 1;
+        var end = Math.min(currentPage * PAGE_SIZE, total);
         paginationSummary.textContent = '共 ' + total + ' 篇 · 第 ' + currentPage + ' / ' + totalPages + ' 页 · 显示 ' + start + '-' + end + ' 篇';
       }
     }
 
-    if (pageSizeSelect) pageSizeSelect.value = String(pageSize);
     if (paginationPrev) {
       paginationPrev.disabled = !totalPages || currentPage <= 1;
       paginationPrev.setAttribute('aria-disabled', String(paginationPrev.disabled));
@@ -398,7 +386,7 @@
     if (paginationPages) {
       paginationPages.innerHTML = getPaginationItems(currentPage, totalPages).map(function(item) {
         if (item === 'ellipsis') {
-          return '<span class="article-pagination__ellipsis" aria-hidden="true">...</span>';
+          return '<span class="article-pagination__ellipsis" aria-hidden="true">…</span>';
         }
         var current = item === currentPage ? ' aria-current="page"' : '';
         var activeClass = item === currentPage ? ' is-current' : '';
@@ -408,7 +396,7 @@
   }
 
   function renderPage() {
-    var totalPages = getPageCount(visibleArticles.length, pageSize);
+    var totalPages = getPageCount(visibleArticles.length);
     currentPage = clampPage(currentPage, totalPages);
     if (!visibleArticles.length) {
       renderEmpty(emptyMessage());
@@ -416,8 +404,8 @@
       return;
     }
 
-    var start = (currentPage - 1) * pageSize;
-    var pageItems = getPageItems(visibleArticles, currentPage, pageSize);
+    var start = (currentPage - 1) * PAGE_SIZE;
+    var pageItems = getPageItems(visibleArticles, currentPage);
     grid.innerHTML = pageItems.map(function(item, index) {
       return buildArticleCard(item, start + index);
     }).join('');
@@ -445,7 +433,6 @@
     var params = new win.URLSearchParams(win.location.search || '');
     var encoded = serializeListState({
       page: currentPage,
-      pageSize: pageSize,
       year: year,
       query: query,
       active: active
@@ -486,8 +473,7 @@
         year: saved.year || '',
         query: normalizeText(saved.query),
         active: String(saved.active || 'all'),
-        page: normalizePageNumber(saved.page),
-        pageSize: normalizePageSize(saved.pageSize)
+        page: normalizePageNumber(saved.page)
       };
     } catch (error) {
       return null;
@@ -503,8 +489,7 @@
         year: year,
         query: query,
         active: active,
-        page: currentPage,
-        pageSize: pageSize
+        page: currentPage
       }));
     } catch (error) {
       // 隐私模式或存储配额不足时，URL 状态仍然可以恢复列表。
@@ -559,24 +544,16 @@
   }
 
   function setPage(value, keepFocus) {
-    currentPage = clampPage(value, getPageCount(visibleArticles.length, pageSize));
+    currentPage = clampPage(value, getPageCount(visibleArticles.length));
     renderPage();
     updateUrl();
     if (keepFocus) focusCurrentPage();
-  }
-
-  function setPageSize(value) {
-    pageSize = normalizePageSize(value);
-    currentPage = 1;
-    renderPage();
-    updateUrl();
   }
 
   function restoreFromUrl() {
     var state = parseListState(win.location ? win.location.search : '');
     query = state.query;
     setYear(state.year, true);
-    pageSize = state.pageSize;
     currentPage = state.page;
     active = isKnownFilter(state.active) ? state.active : 'all';
     if (searchInput) searchInput.value = query;
@@ -587,8 +564,7 @@
   }
 
   var api = {
-    DEFAULT_PAGE_SIZE: DEFAULT_PAGE_SIZE,
-    PAGE_SIZE_OPTIONS: PAGE_SIZE_OPTIONS.slice(),
+    PAGE_SIZE: PAGE_SIZE,
     clampPage: clampPage,
     compareByDateDesc: compareByDateDesc,
     getPageCount: getPageCount,
@@ -601,7 +577,6 @@
       query = previous;
       return matched;
     },
-    normalizePageSize: normalizePageSize,
     normalizeText: normalizeText,
     orderCategories: orderCategories,
     parseListState: parseListState,
@@ -613,10 +588,8 @@
   var initialState = getInitialState();
   query = initialState.query;
   active = initialState.active;
-  pageSize = initialState.pageSize;
   currentPage = initialState.page;
   if (searchInput) searchInput.value = query;
-  if (pageSizeSelect) pageSizeSelect.value = String(pageSize);
   updateSearchClear();
   setSearchOpen(Boolean(query));
   grid.setAttribute('aria-busy', 'true');
@@ -670,12 +643,6 @@
       } else if (button.dataset.paginationAction === 'next') {
         setPage(currentPage + 1, true);
       }
-    });
-  }
-
-  if (pageSizeSelect) {
-    pageSizeSelect.addEventListener('change', function() {
-      setPageSize(pageSizeSelect.value);
     });
   }
 

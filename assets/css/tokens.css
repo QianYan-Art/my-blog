@@ -9,6 +9,8 @@
   --ink-soft: #231D18;
   --lead: #615B52;
   --mist: #766E61;
+  /* 导航副标题等极小字用更浅的灰，读起来像印在纸上 */
+  --mist-soft: #9B9489;
   --hair: #CBC3B6;
   --verm: #BF3328;
   --verm-deep: #8F251E;

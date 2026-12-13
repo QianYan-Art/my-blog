@@ -127,7 +127,28 @@ try {
   assert.deepStrictEqual(byTitle("本机配置").tags, ["本机配置"]);
   assert.deepStrictEqual(byTitle("新主机").tags, ["newhost"], "未登记的目录应去掉字母前缀后显示");
 
-  console.log("文章短链接、目录移动、归档、改名、冲突、下线与分类目录测试通过。");
+  // 摘要：优先取文档头的介绍段，统一长度，不在名字里的点上断句。
+  const summarySite = path.join(scratch, "summary-site");
+  const summaryKbase = path.join(scratch, "summary-kbase");
+  write(path.join(summarySite, "scripts", "sync-kbase.js"), fs.readFileSync(path.join(root, "scripts", "sync-kbase.js"), "utf8"));
+  // 包名落在第 80 到 110 字之间，句末判断若把名字里的点当句号，就会截成“com.example.”。
+  const longIntro = "本文记录千颜在本机（时区 America/Los_Angeles，UTC-8）把桌面端复用能力扩展为独立安卓客户端的工程架构与配置管理过程，产物位于 C:\\tmp\\core-android（com.example.android、arm64-v8a）并已正式交付使用。";
+  write(path.join(summaryKbase, "public", "my_server", "a-x", "2026-04-01_引用块文档头.md"),
+    "# 引用块文档头\n\n> 记录日期：2026-04-01\n> 已归档：本文为早期快照，现行记录见别处。\n> 适用服务器：示例主机\n> 文档定位：本文作为示例主机的运维基线。\n> 脱敏约定：不写凭据。\n\n## 0. 当前状态\n\n正文深处的一段话，不应成为摘要。\n");
+  write(path.join(summaryKbase, "public", "my_local", "a-x", "2026-04-02_长介绍.md"),
+    `# 长介绍\n\n记录日期：2026-04-02\n\n${longIntro}\n\n## 0. 结论\n\n正文。\n`);
+  write(path.join(summaryKbase, "public", "my_local", "a-x", "2026-04-03_列表文档头.md"),
+    "# 列表文档头\n\n**适用场景**：\n\n- 普通用户权限\n- 容器环境\n\n## 0. 部署\n\n这是正文第一段说明。\n");
+  runSync(summarySite, summaryKbase);
+  const summaries = Object.fromEntries(readIndex(summarySite).articles.map((article) => [article.title, article.summary]));
+  assert.strictEqual(summaries["引用块文档头"], "本文作为示例主机的运维基线。", "引用块文档头应取文档定位，跳过日期、归档提示和其他字段");
+  const longSummary = summaries["长介绍"];
+  assert(longSummary.startsWith("本文记录千颜在本机"), "摘要应取文档开头的介绍段");
+  assert(longSummary.length >= 80 && longSummary.length <= 112, `摘要长度应在 80 到 110 字左右，实际 ${longSummary.length}：${longSummary}`);
+  assert(!/com\.example\.?$/.test(longSummary) && !/com\.$/.test(longSummary), `不应在包名的点上断句：${longSummary}`);
+  assert.strictEqual(summaries["列表文档头"], "这是正文第一段说明。", "文档头只有列表时应退回正文第一段");
+
+  console.log("文章短链接、目录移动、归档、改名、冲突、下线、分类目录与摘要测试通过。");
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }
