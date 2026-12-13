@@ -199,28 +199,65 @@ async function readGithubCommitDate(repoPath) {
   return "";
 }
 
+// KBase 顶层目录与博客分类的唯一对照表，数组顺序即前端筛选按钮顺序。
+const KBASE_ROOTS = [
+  { pattern: /^(my[-_]local|local)$/i, category: "本机", sourceType: "local", fallbackSection: "Local Notes" },
+  { pattern: /^(my[-_]server|server)$/i, category: "服务器", sourceType: "server", fallbackSection: "Server Notes" },
+  { pattern: /^(my[-_]station|station)$/i, category: "工作站", sourceType: "station", fallbackSection: "Station Notes" }
+];
+const KBASE_FALLBACK_ROOT = { category: "知识库", sourceType: "public", fallbackSection: "Public Notes" };
+
+// KBase 目录统一为“字母前缀-英文短名”，这里给出博客上显示的名称；
+// 未登记的目录去掉字母前缀后原样显示，新建目录不会因此同步失败。
+const DIRECTORY_LABELS = {
+  "config": "本机配置",
+  "journal": "学习记录",
+  "project": "项目创建",
+  "software": "软件",
+  "opensource": "开源",
+  "initial": "初始化",
+  "node": "节点",
+  "record": "仅记录",
+  "geelinx": "GeeLinx",
+  "tencent": "腾讯云",
+  "blog": "博客",
+  "frp": "FRP",
+  "tangyuge": "Tangyuge",
+  "web2api": "Web2API",
+  "racknerd": "RackNerd",
+  "netcup": "NetCup",
+  "oracle": "Oracle",
+  "worker": "Windows",
+  "kit": "边缘设备",
+  "archived": "归档"
+};
+
+function directoryLabel(name) {
+  const cleaned = cleanDisplayTitle(name);
+  const key = cleaned.replace(/^[a-z]-(?=[^-])/i, "");
+  return DIRECTORY_LABELS[key.toLowerCase()] || key;
+}
+
 function kbaseSection(relativePath) {
   const parts = String(relativePath).split(/[\\/]+/).filter(Boolean);
-  const root = parts[0] || "";
-  if (/^(my[-_]local|local)$/i.test(root)) {
-    const trail = parts.slice(1, -1).map((part) => cleanDisplayTitle(part)).filter(Boolean);
-    return {
-      category: "本地记录",
-      sourceType: "local",
-      section: trail.length ? trail.join(" · ") : "Local Notes",
-      tags: trail.slice(0, 3)
-    };
+  const root = KBASE_ROOTS.find((item) => item.pattern.test(parts[0] || ""));
+  if (!root) {
+    return { category: KBASE_FALLBACK_ROOT.category, sourceType: KBASE_FALLBACK_ROOT.sourceType, section: KBASE_FALLBACK_ROOT.fallbackSection, tags: [] };
   }
-  if (/^(my[-_]server|server)$/i.test(root)) {
-    const trail = parts.slice(1, -1).map((part) => cleanDisplayTitle(part)).filter(Boolean);
-    return {
-      category: "服务器记录",
-      sourceType: "server",
-      section: trail.length ? trail.join(" · ") : "Server Notes",
-      tags: trail.slice(0, 3)
-    };
-  }
-  return { category: "知识库", sourceType: "public", section: "Public Notes", tags: [] };
+  const trail = parts.slice(1, -1).map(directoryLabel).filter(Boolean);
+  return {
+    category: root.category,
+    sourceType: root.sourceType,
+    section: trail.length ? trail.join(" · ") : root.fallbackSection,
+    tags: trail.slice(0, 3)
+  };
+}
+
+// 写入索引的分类顺序：先按对照表，再追加 front matter 自定义的分类。
+function categoryOrder(articles) {
+  const known = [...KBASE_ROOTS, KBASE_FALLBACK_ROOT].map((root) => root.category);
+  const used = new Set(articles.map((article) => article.category));
+  return [...known.filter((category) => used.has(category)), ...[...used].filter((category) => !known.includes(category))];
 }
 
 function htmlEscape(value) {
@@ -274,6 +311,8 @@ function plainSummary(markdown) {
         .replace(/^>\s?/, "")                       // 引用
         .replace(/^[-*+]\s+/, "")                   // 无序列表
         .replace(/^\d+[.)]\s+/, "");               // 有序列表
+      // 文档头只用作元数据，保留正文中同名字段。
+      if (!collected.length && /^(?:\*{2})?(?:记录日期|最后更新(?:日期)?|更新日期|适用范围|范围)(?:\*{2})?\s*[:：]/.test(line)) continue;
       collected.push(line);
       if (collected.join(" ").length >= 140) break;
     }
@@ -431,9 +470,9 @@ function renderPost(article, markdown) {
       svg: { fontCache: "global" }
     };
   </script>
-  <script defer src="/assets/vendor/mathjax/tex-svg.js?v=20261112"></script>` : "";
+  <script defer src="/assets/vendor/mathjax/tex-svg.js?v=20261213"></script>` : "";
   const highlightAsset = content.includes("<pre><code")
-    ? `<script src="/assets/vendor/highlight/highlight.min.js?v=20261112"></script>`
+    ? `<script src="/assets/vendor/highlight/highlight.min.js?v=20261213"></script>`
     : "";
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -445,12 +484,12 @@ function renderPost(article, markdown) {
   <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg?v=20260526a">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png?v=20260526a">
   <link rel="shortcut icon" href="/assets/img/favicon-32.png?v=20260526a">
-  <link rel="stylesheet" href="/assets/css/fonts.css?v=20261112">
-  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261112">
-  <link rel="stylesheet" href="/assets/css/base.css?v=20261112">
-  <link rel="stylesheet" href="/assets/css/layout.css?v=20261112">
-  <link rel="stylesheet" href="/assets/css/components.css?v=20261112">
-  <link rel="stylesheet" href="/assets/css/motion.css?v=20261112">
+  <link rel="stylesheet" href="/assets/css/fonts.css?v=20261213">
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261213">
+  <link rel="stylesheet" href="/assets/css/base.css?v=20261213">
+  <link rel="stylesheet" href="/assets/css/layout.css?v=20261213">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261213">
+  <link rel="stylesheet" href="/assets/css/motion.css?v=20261213">
   ${mathAssets}
 </head>
 <body class="page page--articles">
@@ -490,9 +529,9 @@ function renderPost(article, markdown) {
       </div>
     </div>
   </footer>
-  <script src="/assets/js/home.js?v=20261112"></script>
+  <script src="/assets/js/home.js?v=20261213"></script>
   ${highlightAsset}
-  <script src="/assets/js/post.js?v=20261112"></script>
+  <script src="/assets/js/post.js?v=20261213"></script>
 </body>
 </html>`;
 }
@@ -658,6 +697,7 @@ async function main() {
     source: SOURCE_MODE === "github" ? `${OWNER}/${REPO}` : LOCAL_PATH,
     publicDir: PUBLIC_DIR,
     groups,
+    categories: categoryOrder(articles),
     articles
   }, null, 2), "utf8");
 
@@ -669,7 +709,8 @@ async function main() {
   fs.renameSync(nextOutput, OUTPUT);
   fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
 
-  console.log(`已从 ${SOURCE_MODE}/${PUBLIC_DIR} 同步 ${articles.length} 篇文章到 ${path.relative(ROOT, OUTPUT)}。`);
+  const groupSummary = Object.entries(groups).map(([key, value]) => `${key} ${value}`).join("，");
+  console.log(`已从 ${SOURCE_MODE}/${PUBLIC_DIR} 同步 ${articles.length} 篇文章（${groupSummary}）到 ${path.relative(ROOT, OUTPUT)}。`);
 }
 
 main().catch((error) => {

@@ -44,10 +44,11 @@ try {
   write(path.join(site, "scripts", "sync-kbase.js"), fs.readFileSync(path.join(root, "scripts", "sync-kbase.js"), "utf8"));
 
   const original = path.join(kbase, "public", "my_local", "a-测试", "2026-01-02_短链接测试.md");
-  write(original, "# 短链接测试\n\n正文内容。\n");
+  write(original, "# 短链接测试\n\n记录日期：2026-01-02\n**最后更新**：2026-01-03\n范围：内部目录\n\n正文内容。\n");
   runSync(site, kbase);
 
   const first = readIndex(site).articles[0];
+  assert.strictEqual(first.summary, "正文内容。", "摘要应跳过记录日期、更新日期与范围");
   assert.match(first.id, /^2026-01-02-[0-9a-f]{12}$/, "默认地址应使用日期和短哈希");
   assert.strictEqual(first.href, `/posts/kbase/${first.id}.html`);
   assert(/^[\x00-\x7F]+$/.test(first.href), "默认文章地址不应包含中文或百分号编码");
@@ -109,7 +110,24 @@ try {
   assert(dottedArticle, "应同步文件名包含版本号点号的文章");
   assert.strictEqual(dottedArticle.title, "NetCup Komari 1.5.1 升级、主题检查与冗余清理记录", "含点号的文件名不应被二次截断标题");
 
-  console.log("文章短链接、目录移动、归档、改名、冲突与下线测试通过。");
+  const taxonomySite = path.join(scratch, "taxonomy-site");
+  const taxonomyKbase = path.join(scratch, "taxonomy-kbase");
+  write(path.join(taxonomySite, "scripts", "sync-kbase.js"), fs.readFileSync(path.join(root, "scripts", "sync-kbase.js"), "utf8"));
+  write(path.join(taxonomyKbase, "public", "my_station", "a-worker", "archived", "2026-03-01_工作站旧记录.md"), "# 工作站旧记录\n\n正文内容。\n");
+  write(path.join(taxonomyKbase, "public", "my_server", "z-newhost", "2026-03-02_新主机.md"), "# 新主机\n\n正文内容。\n");
+  write(path.join(taxonomyKbase, "public", "my_local", "a-config", "2026-03-03_本机配置.md"), "# 本机配置\n\n正文内容。\n");
+  runSync(taxonomySite, taxonomyKbase);
+  const taxonomy = readIndex(taxonomySite);
+  const byTitle = (title) => taxonomy.articles.find((article) => article.title === title);
+  assert.deepStrictEqual(taxonomy.categories, ["本机", "服务器", "工作站"], "索引应按固定顺序列出分类");
+  assert.deepStrictEqual(taxonomy.groups, { local: 1, server: 1, station: 1 });
+  const station = byTitle("工作站旧记录");
+  assert.strictEqual(station.category, "工作站", "my_station 应独立归为工作站分类");
+  assert.deepStrictEqual(station.tags, ["Windows", "归档"], "目录标签应显示中文名而不是英文目录名");
+  assert.deepStrictEqual(byTitle("本机配置").tags, ["本机配置"]);
+  assert.deepStrictEqual(byTitle("新主机").tags, ["newhost"], "未登记的目录应去掉字母前缀后显示");
+
+  console.log("文章短链接、目录移动、归档、改名、冲突、下线与分类目录测试通过。");
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }

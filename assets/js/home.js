@@ -2,6 +2,12 @@
   var dateEl = document.getElementById('footDate');
   var resizeRaf = 0;
 
+  // 详情页属于文章栏目，兼容已生成的静态文章。
+  if (document.querySelector('.post-shell')) {
+    var section = document.querySelector('.site-nav__links a[href="/blog/"]');
+    if (section) section.setAttribute('aria-current', 'location');
+  }
+
   if (dateEl) {
     var d = new Date();
     var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -36,80 +42,8 @@
     }
   }
 
-  function fitNavRow() {
-    var nav = document.querySelector('.site-nav');
-    var brand = document.querySelector('.site-nav__brand');
-    var meta = document.querySelector('.site-nav__meta');
-    var github = document.querySelector('.site-nav__github');
-    var githubLabel = document.querySelector('.site-nav__github-label');
-    if (!nav || !brand || !meta || !github) return;
-
-    brand.style.fontSize = '';
-    meta.style.fontSize = '';
-    meta.style.letterSpacing = '';
-    github.style.fontSize = '';
-    if (meta.dataset && meta.dataset.full) {
-      meta.textContent = meta.dataset.full;
-    }
-    if (githubLabel && githubLabel.dataset && githubLabel.dataset.full) {
-      githubLabel.textContent = githubLabel.dataset.full;
-    }
-
-    if (window.innerWidth > 720) return;
-
-    if (githubLabel && githubLabel.dataset && githubLabel.dataset.short) {
-      githubLabel.textContent = githubLabel.dataset.short;
-    }
-
-    var brandSize = 17;
-    var metaSize = 7;
-    var githubSize = 12;
-    brand.style.fontSize = brandSize + 'px';
-    meta.style.fontSize = metaSize + 'px';
-    github.style.fontSize = githubSize + 'px';
-
-    var guard = 0;
-    while (guard < 40) {
-      guard += 1;
-      var totalWidth = brand.scrollWidth + meta.scrollWidth + github.scrollWidth + 26;
-      if (totalWidth <= nav.clientWidth) {
-        break;
-      }
-      if (meta.dataset && meta.dataset.short && meta.textContent !== meta.dataset.short) {
-        meta.textContent = meta.dataset.short;
-        continue;
-      }
-      if (meta.dataset && meta.dataset.mini && meta.textContent !== meta.dataset.mini) {
-        meta.textContent = meta.dataset.mini;
-        continue;
-      }
-      if (meta.dataset && meta.dataset.micro && meta.textContent !== meta.dataset.micro) {
-        meta.textContent = meta.dataset.micro;
-        continue;
-      }
-      if (githubLabel && githubLabel.dataset && githubLabel.dataset.short && githubLabel.textContent !== githubLabel.dataset.short) {
-        githubLabel.textContent = githubLabel.dataset.short;
-        continue;
-      }
-      if (metaSize > 5) {
-        metaSize -= 0.25;
-        meta.style.fontSize = metaSize + 'px';
-      } else if (githubSize > 9) {
-        githubSize -= 0.25;
-        github.style.fontSize = githubSize + 'px';
-      } else if (brandSize > 13) {
-        brandSize -= 0.25;
-        brand.style.fontSize = brandSize + 'px';
-      } else {
-        break;
-      }
-    }
-  }
-
   function fitHeroTitles() {
     fitTextBlock(document.querySelector('.hero-title'), { max: 48, min: 30, step: 1 });
-    fitTextBlock(document.querySelector('.articles-title'), { max: 48, min: 28, step: 1 });
-    fitTextBlock(document.querySelector('.post-body h1'), { max: 46, min: 28, step: 1 });
   }
 
   /* 首页跨栏对齐：
@@ -153,16 +87,17 @@
       frameWrap.classList.add('plate__frame-wrap--mat');
       frameWrap.style.maxWidth = 'none';
       frameWrap.style.width = (figW - 8) + 'px';
-      frameWrap.style.height = Math.max(260, span) + 'px';
+      // 裁切线向外各伸出 8px，按可见边缘对齐标题和按钮。
+      frameWrap.style.height = Math.max(244, span - 16) + 'px';
       paneHead.style.marginLeft = '-8px';
       paneHead.style.width = (figW + 8) + 'px';
-      figure.style.marginTop = (titleTop - frameWrap.getBoundingClientRect().top) + 'px';
+      figure.style.marginTop = (titleTop + 8 - frameWrap.getBoundingClientRect().top) + 'px';
     }
 
     // 约束一：按钮下缘 == 人物四角边框下框线。
     // 按钮偏低 → 插图下移补差（右栏有编号行时只移插图，编号行保持与眉题同行）；
     // 按钮偏高 → 左栏 actions 下移补差。
-    var d1 = cta.getBoundingClientRect().bottom - frameWrap.getBoundingClientRect().bottom;
+    var d1 = cta.getBoundingClientRect().bottom - frameWrap.getBoundingClientRect().bottom - 8;
     if (d1 > 0.5) {
       if (paneHead && figure) {
         // 仅在插图因宽度受限而比文字块矮时才会出现，此时保持居中，不再下推
@@ -190,7 +125,6 @@
   }
 
   function applyResponsiveFitting() {
-    fitNavRow();
     fitHeroTitles();
     alignHero();
   }
@@ -301,28 +235,27 @@
   setTimeout(scheduleResponsiveFitting, 1200);
 })();
 
-/* ──────────────────────────────────────────────
-   返回页面时清除残留的点击焦点与悬停态
-   浏览器从前进后退缓存恢复页面时，会保留离开前被点击的链接焦点，
-   鼠标已不在原处却仍显示悬停样式。恢复后先失焦并暂停指针命中，
-   指针移动、按下、触摸、滚轮或按键时再恢复，悬停随真实位置重新计算。
-   ────────────────────────────────────────────── */
+
+/* 触屏模拟的 :hover 会在松手后持续。仅当鼠标实际移动时启用悬停，
+   失焦、跳转或切换输入方式时清除，不影响点击命中和键盘焦点。 */
 (function () {
-  var events = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown'];
-
-  function release() {
-    document.body.classList.remove('is-restoring');
-    events.forEach(function (type) { window.removeEventListener(type, release, true); });
+  var root = document.documentElement;
+  function resetHover() {
+    root.classList.remove('can-hover');
   }
+  document.addEventListener('pointermove', function (event) {
+    root.classList.toggle('can-hover', event.pointerType === 'mouse');
+  }, { passive: true });
+  document.addEventListener('pointerdown', resetHover, true);
+  document.addEventListener('keydown', resetHover, true);
+  document.addEventListener('pointerleave', resetHover);
+  window.addEventListener('blur', resetHover);
+  window.addEventListener('pagehide', resetHover);
+  document.addEventListener('visibilitychange', resetHover);
 
-  window.addEventListener('pageshow', function (e) {
-    var nav = window.performance && performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-    if (!e.persisted && !(nav && nav.type === 'back_forward')) return;
-    var active = document.activeElement;
-    if (active && active !== document.body && active.blur) active.blur();
-    document.body.classList.add('is-restoring');
-    events.forEach(function (type) { window.addEventListener(type, release, { capture: true, passive: true }); });
-  });
+  if (document.referrer && new URL(document.referrer).origin === location.origin) {
+    root.classList.add('internal-visit');
+  }
 })();
 
 /* ──────────────────────────────────────────────
@@ -339,7 +272,8 @@
     raf = null;
   }
 
-  document.addEventListener('mousemove', function (e) {
+  document.addEventListener('pointermove', function (e) {
+    if (e.pointerType !== 'mouse') return;
     mx = (e.clientX / window.innerWidth) * 100;
     my = (e.clientY / window.innerHeight) * 100;
     if (!raf) raf = requestAnimationFrame(update);

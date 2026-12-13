@@ -8,13 +8,13 @@
   <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg?v=20260526a">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png?v=20260526a">
   <link rel="shortcut icon" href="/assets/img/favicon-32.png?v=20260526a">
-  <link rel="stylesheet" href="/assets/css/fonts.css?v=20261112">
-  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261112">
-  <link rel="stylesheet" href="/assets/css/base.css?v=20261112">
-  <link rel="stylesheet" href="/assets/css/layout.css?v=20261112">
-  <link rel="stylesheet" href="/assets/css/components.css?v=20261112">
-  <link rel="stylesheet" href="/assets/css/articles-pagination.css?v=20261112">
-  <link rel="stylesheet" href="/assets/css/motion.css?v=20261112">
+  <link rel="stylesheet" href="/assets/css/fonts.css?v=20261213">
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261213">
+  <link rel="stylesheet" href="/assets/css/base.css?v=20261213">
+  <link rel="stylesheet" href="/assets/css/layout.css?v=20261213">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261213">
+  <link rel="stylesheet" href="/assets/css/articles-pagination.css?v=20261213">
+  <link rel="stylesheet" href="/assets/css/motion.css?v=20261213">
 </head>
 <body class="page page--articles">
   <div class="binding"></div>
@@ -46,7 +46,7 @@
   </header>
   <div class="site-nav__rule"></div>
 
-  <main class="page-main page-main--articles">
+  <main class="page-main page-main--articles archive-page">
     <section class="articles-hero">
       <div class="articles-hero__copy">
         <p class="hero-eyebrow reveal reveal--fade" style="--reveal-delay: var(--t-label)">§ Knowledge Base</p>
@@ -56,7 +56,7 @@
           <span class="reveal reveal--write" style="--reveal-delay: var(--t-hero-3)">都不会白费<span class="hero-title__cursor" aria-hidden="true"></span></span>
         </h1>
         <p class="articles-lede reveal reveal--fade" style="--reveal-delay: var(--t-projects)">
-          每一篇笔记都是一次回看：本地实验、服务器维护、项目复盘，最后都归档成可以再次出发的路标。
+          把本地实验、服务器维护与项目复盘，写成可以回看的笔记。
         </p>
 
       </div>
@@ -77,7 +77,7 @@
           “我们阅读，是为了知道自己并不孤单。”这里收起那些被问题、修复、部署与灵感照亮的日常。
         </p>
         <div class="articles-ledger__rule"></div>
-        <p class="articles-ledger__meta">Local notes · Server notes</p>
+        <p class="articles-ledger__meta">Local · Server · Station notes</p>
         </aside>
       </div>
     </section>
@@ -88,6 +88,7 @@
           <p class="article-board__kicker">Index</p>
           <h2 id="articles-heading">全部文章</h2>
         </div>
+        <div class="year-dial" id="articleYears" role="group" aria-label="按年份筛选文章" hidden></div>
         <div class="article-board__controls">
           <label class="article-search reveal reveal--fade" for="articleSearch" style="--reveal-delay: var(--t-status)">
             <span class="article-search__field">
@@ -100,8 +101,8 @@
               <button class="article-search__clear" id="articleSearchClear" type="button" aria-label="清空搜索" hidden>×</button>
             </span>
           </label>
-          <div class="article-filters" id="articleFilters" aria-label="文章分类筛选">
-            <button class="article-filter is-active" type="button" data-filter="all">全部</button>
+          <div class="article-filters" id="articleFilters" role="group" aria-label="文章分类筛选">
+            <button class="article-filter is-active" type="button" data-filter="all"><span data-ink>全部</span></button>
           </div>
         </div>
       </div>
@@ -150,7 +151,8 @@
     </div>
   </footer>
 
-  <script src="/assets/js/home.js?v=20261112"></script>
-  <script src="/assets/js/articles.js?v=20261112"></script>
+  <script src="/assets/js/home.js?v=20261213"></script>
+  <script src="/assets/js/year-dial.js?v=20261213"></script>
+  <script src="/assets/js/articles.js?v=20261213"></script>
 </body>
 </html>

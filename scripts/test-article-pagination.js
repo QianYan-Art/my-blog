@@ -105,20 +105,26 @@ class FakeElement {
 
   querySelectorAll(selector) {
     if (this === this.ownerDocument.filters && selector === '.article-filter') {
+      // 同一份 innerHTML 返回同一组按钮，脚本对按钮的修改才能被断言读到。
+      if (this.filterCache && this.filterCache.html === this.innerHTML) return this.filterCache.buttons;
       const buttons = [];
-      const pattern = /<button class="article-filter[^\"]*"[^>]*data-filter="([^\"]+)"/g;
+      const pattern = /<button class="article-filter[^\"]*"[^>]*data-filter="([^\"]+)"(?: data-label="([^\"]+)")?/g;
       let match;
       while ((match = pattern.exec(this.innerHTML))) {
         const button = new FakeElement(this.ownerDocument, 'button', '', 'article-filter');
         button.dataset.filter = match[1];
+        if (match[2]) button.dataset.label = match[2];
+        button.counter = new FakeElement(this.ownerDocument, 'span', '', 'article-filter__count');
         buttons.push(button);
       }
+      this.filterCache = { html: this.innerHTML, buttons };
       return buttons;
     }
     return [];
   }
 
   querySelector(selector) {
+    if (selector === '.article-filter__count') return this.counter || null;
     if (this !== this.ownerDocument.paginationPages) return null;
     const match = selector.match(/^\[data-page="(\d+)"\]$/);
     if (!match) return null;
@@ -237,7 +243,7 @@ function createHarness(options) {
       if (options.fetchError) return Promise.reject(new Error('索引读取失败'));
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ articles: options.articles || makeArticles() })
+        json: () => Promise.resolve({ articles: options.articles || makeArticles(), categories: options.categories })
       });
     },
     matchMedia: () => ({ matches: false }),
@@ -298,11 +304,13 @@ function testPurePaginationAndSearch() {
   const encoded = paginationApi.serializeListState({
     page: 3,
     pageSize: 50,
+    year: '2025',
     query: ' Deploy ',
     active: '服务器记录'
   });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(paginationApi.parseListState('?' + encoded))), {
     hasUrlState: true,
+    year: '2025',
     query: 'deploy',
     active: '服务器记录',
     page: 3,
@@ -316,9 +324,12 @@ function testPurePaginationAndSearch() {
 
 async function testBrowserPaginationAndSearch() {
   const articles = makeArticles();
+  articles[0].summary = '记录日期：2026-11-07 最后更新：2026-11-08（本机时间）。 范围：本地博客维护。';
   const harness = createHarness({ articles });
   await flush();
 
+  assert.ok(harness.document.grid.innerHTML.includes('本地博客维护。'));
+  assert.ok(!harness.document.grid.innerHTML.includes('记录日期'), '旧索引卡片不应重复显示文档日期');
   assert.strictEqual(harness.document.summary.textContent, '共 45 篇 · 第 1 / 3 页 · 显示 1-20 篇');
   assert.strictEqual(harness.document.prev.disabled, true);
   assert.strictEqual(harness.document.next.disabled, false);
@@ -483,11 +494,52 @@ function testPostBackReferrer() {
   assert.strictEqual(getPostBackHref('not a URL'), '/blog/');
 }
 
+async function testFilterOrderFollowsIndex() {
+  const articles = ['工作站', '本机', '服务器', '本机'].map((category, index) => ({
+    id: String(index + 1), title: '文章 ' + (index + 1), summary: '', category, tags: [], date: '', href: '/posts/kbase/' + (index + 1) + '.html'
+  }));
+  const harness = createHarness({ articles, categories: ['本机', '服务器', '工作站'] });
+  await flush();
+  const buttons = harness.document.filters.querySelectorAll('.article-filter');
+  assert.deepStrictEqual(buttons.map((button) => button.dataset.filter), ['all', '本机', '服务器', '工作站'], '筛选按钮应按索引给出的分类顺序排列');
+  const countOf = (filter) => buttons.find((button) => button.dataset.filter === filter).counter.textContent;
+  assert.deepStrictEqual(['all', '本机', '服务器', '工作站'].map(countOf), ['4', '2', '1', '1'], '筛选按钮应显示各分类篇数');
+
+  const dated = articles.map((item, index) => Object.assign({}, item, { date: index === 0 ? '2026-03-01' : '2025-05-01' }));
+  // 搜索词会匹配日期，借它把结果收窄到 2025 年；篇数应只统计收窄后的文章。
+  const narrowed = createHarness({ articles: dated, categories: ['本机', '服务器', '工作站'], search: '?q=2025' });
+  await flush();
+  const narrowedButtons = narrowed.document.filters.querySelectorAll('.article-filter');
+  const station = narrowedButtons.find((button) => button.dataset.filter === '工作站');
+  assert.strictEqual(narrowedButtons[0].counter.textContent, '3', '篇数应随年份或搜索收窄而变化');
+  assert.strictEqual(station.counter.textContent, '0');
+  assert.ok(station.classList.contains('is-empty'), '收窄后没有文章的分类应标记为空');
+  assert.strictEqual(station.attributes['aria-label'], '工作站，0 篇');
+
+  const yearly = createHarness({ articles: dated, categories: ['本机', '服务器', '工作站'], search: '?year=2025' });
+  await flush();
+  const yearButtons = yearly.document.filters.querySelectorAll('.article-filter');
+  assert.strictEqual(yearButtons[0].counter.textContent, '3', '篇数应随年份变化');
+  assert.strictEqual(yearly.document.summary.textContent, '共 3 篇 · 第 1 / 1 页 · 显示 1-3 篇', 'URL 中的年份应筛选列表');
+  const yearlyStation = yearButtons.find((button) => button.dataset.filter === '工作站');
+  yearly.document.filters.dispatch('click', { target: yearlyStation });
+  assert.ok(yearly.document.grid.innerHTML.includes('2025 年还没有「工作站」的文章。'), '空结果应说明是哪一年哪个分类');
+
+  const unknownYear = createHarness({ articles: dated, search: '?year=1999' });
+  await flush();
+  assert.strictEqual(unknownYear.document.summary.textContent, '共 4 篇 · 第 1 / 1 页 · 显示 1-4 篇', '索引中没有的年份应退回全部');
+
+  const legacy = createHarness({ articles });
+  await flush();
+  assert.deepStrictEqual(legacy.document.filters.querySelectorAll('.article-filter').map((button) => button.dataset.filter), ['all', '工作站', '本机', '服务器'], '旧索引没有分类顺序时按文章出现顺序');
+}
+
 async function main() {
   testPurePaginationAndSearch();
   await testBrowserPaginationAndSearch();
   await testStateRestoreAndEmptyResult();
   await testSessionStorageGetterFailure();
+  await testFilterOrderFollowsIndex();
   testPostBackReferrer();
   console.log('文章分页与搜索测试通过。');
 }

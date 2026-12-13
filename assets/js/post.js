@@ -24,6 +24,50 @@
   var content = document.querySelector(".post-content");
   if (!content) return;
 
+  // 沿用索引的日期倒序。接近文末才加载，索引不可用时仍可返回列表。
+  var endNav = document.createElement("nav");
+  endNav.className = "post-neighbors";
+  endNav.setAttribute("aria-label", "文章翻页");
+  var listLink = document.querySelector(".post-back").cloneNode(true);
+  listLink.className = "post-neighbors__list";
+  listLink.textContent = "返回文章列表";
+  endNav.appendChild(listLink);
+  content.after(endNav);
+
+  function addNeighbor(item, previous) {
+    if (!item || !item.title || !item.href) return;
+    var url = new URL(item.href, location.href);
+    if (url.origin !== location.origin || !url.pathname.startsWith("/posts/")) return;
+    var link = document.createElement("a");
+    link.href = url.href;
+    link.rel = previous ? "prev" : "next";
+    var label = document.createElement("span");
+    label.textContent = previous ? "← 上一篇" : "下一篇 →";
+    link.append(label, item.title);
+    endNav.insertBefore(link, listLink);
+  }
+
+  if ("IntersectionObserver" in window) {
+    var observer = new IntersectionObserver(function (entries) {
+      if (!entries[0].isIntersecting) return;
+      observer.disconnect();
+      fetch("/assets/data/articles.json")
+        .then(function (response) {
+          if (!response.ok) throw new Error("文章索引响应 " + response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          var index = data.articles.findIndex(function (item) { return item.href === location.pathname; });
+          if (index < 0) return;
+          addNeighbor(data.articles[index - 1], true);
+          addNeighbor(data.articles[index + 1], false);
+          onScroll();
+        })
+        .catch(function (error) { console.warn("未能加载相邻文章", error); });
+    }, { rootMargin: "900px" });
+    observer.observe(endNav);
+  }
+
   /* ---- 代码高亮 ---- */
   if (window.hljs) {
     var blocks = content.querySelectorAll("pre code");
@@ -93,7 +137,7 @@
 
   /* ---- 标题收集与 id 分配 ----
      文章 Markdown 的 ## / ### 渲染为 h3 / h4（总标题在正文外）。取正文中出现的最高两级：
-     上级为章节，下级为小节；小节只在所属章节被阅读时展开。 */
+     上级为章节，下级为小节。 */
   var headingEls = [];
   var allHeadings = content.querySelectorAll("h2, h3, h4");
   for (var hh = 0; hh < allHeadings.length; hh++) {
@@ -147,7 +191,7 @@
     if (entry.num) {
       var num = document.createElement("span");
       num.className = "post-toc__num";
-      num.textContent = entry.num.replace(/[.．、]$/, "");
+      num.textContent = entry.num.replace(/\D/g, "").padStart(2, "0");
       a.appendChild(num);
     }
     var text = document.createElement("span");
@@ -156,6 +200,13 @@
     a.appendChild(text);
     a.title = (entry.num ? entry.num + " " : "") + entry.text;
     return a;
+  }
+
+  function expandSection(item, open) {
+    var button = item.querySelector(".post-toc__toggle");
+    if (!button) return;
+    button.setAttribute("aria-expanded", String(open));
+    item.querySelector(".post-toc__subwrap").hidden = !open;
   }
 
   function buildList() {
@@ -171,8 +222,19 @@
       reg.links[s.id] = a;
       if (s.subs.length) {
         li.classList.add("has-subs");
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "post-toc__toggle";
+        button.setAttribute("aria-label", s.text + "，" + s.subs.length + " 个小节");
+        button.setAttribute("aria-expanded", "false");
+        button.addEventListener("click", function () {
+          expandSection(this.parentNode, this.getAttribute("aria-expanded") !== "true");
+          moveMarker(false);
+        });
+        li.appendChild(button);
         var wrap = document.createElement("div");
         wrap.className = "post-toc__subwrap";
+        wrap.hidden = true;
         var sub = document.createElement("ol");
         sub.className = "post-toc__sub";
         for (var j = 0; j < s.subs.length; j++) {
@@ -220,7 +282,7 @@
   }
 
   var tocAside = null, tocInner = null, tocMarker = null, tocPct = null;
-  var fab = null, sheet = null, sheetCount = null;
+  var fab = null, sheet = null;
 
   if (sections.length >= 2) {
     var total = sections.length;
@@ -231,7 +293,7 @@
     tocAside.setAttribute("aria-label", "文章目录");
     tocInner = document.createElement("div");
     tocInner.className = "post-toc__inner";
-    tocInner.appendChild(makeHead("目录", "post-toc__pct"));
+    tocInner.appendChild(makeHead("文章目录", "post-toc__pct"));
     tocPct = tocInner.querySelector(".post-toc__pct");
     var track = document.createElement("div");
     track.className = "post-toc__track";
@@ -253,7 +315,7 @@
     var details = document.createElement("details");
     details.className = "post-toc-mobile";
     var summary = document.createElement("summary");
-    summary.appendChild(makeHead("目录", "post-toc__count"));
+    summary.appendChild(makeHead("文章目录", "post-toc__count"));
     summary.querySelector(".post-toc__count").textContent = total + " 节";
     details.appendChild(summary);
     details.appendChild(buildList());
@@ -279,8 +341,8 @@
     scrim.className = "post-toc-sheet__scrim";
     var panel = document.createElement("div");
     panel.className = "post-toc-sheet__panel";
-    var sheetHead = makeHead("目录", "post-toc__count");
-    sheetCount = sheetHead.querySelector(".post-toc__count");
+    var sheetHead = makeHead("文章目录", "post-toc__count");
+    sheetHead.querySelector(".post-toc__count").textContent = total + " 节";
     var closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "post-toc-sheet__close";
@@ -303,7 +365,8 @@
       requestAnimationFrame(function () { sheet.classList.add("is-open"); });
       fab.setAttribute("aria-expanded", "true");
       var active = sheetBody.querySelector(".is-active");
-      if (active) sheetBody.scrollTop = Math.max(0, active.offsetTop - sheetBody.clientHeight / 3);
+      if (!active || !active.getClientRects().length) active = sheetBody.querySelector(".is-current > a");
+      if (active) sheetBody.scrollTop += active.getBoundingClientRect().top - sheetBody.getBoundingClientRect().top - sheetBody.clientHeight / 3;
       (active || closeBtn).focus({ preventScroll: true });
     }
     function closeSheet(returnFocus) {
@@ -335,9 +398,10 @@
     return cur;
   }
 
-  function moveMarker() {
+  function moveMarker(follow) {
     if (!tocMarker || !tocAside || getComputedStyle(tocAside).display === "none") return;
     var link = currentId && registries[0].links[currentId];
+    if (link && !link.getClientRects().length) link = link.closest(".post-toc__item").querySelector(".post-toc__link");
     if (!link) { tocMarker.style.opacity = "0"; return; }
     var trackTop = tocMarker.parentNode.getBoundingClientRect().top;
     var r = link.getBoundingClientRect();
@@ -346,7 +410,7 @@
     tocMarker.style.height = r.height + "px";
     // 长目录：让当前项保持在侧栏可视范围内
     var box = tocInner.getBoundingClientRect();
-    if (r.top < box.top + 48 || r.bottom > box.bottom - 24) {
+    if (follow !== false && (r.top < box.top + 48 || r.bottom > box.bottom - 24)) {
       tocInner.scrollTop += (r.top - box.top) - box.height / 3;
     }
   }
@@ -358,16 +422,19 @@
     currentId = id;
     for (var r = 0; r < registries.length; r++) {
       var reg = registries[r];
-      for (var k in reg.links) reg.links[k].classList.toggle("is-active", k === id);
+      for (var k in reg.links) {
+        reg.links[k].classList.toggle("is-active", k === id);
+        if (k === id) reg.links[k].setAttribute("aria-current", "location");
+        else reg.links[k].removeAttribute("aria-current");
+      }
       for (var i = 0; i < reg.items.length; i++) {
+        var wasCurrent = reg.items[i].classList.contains("is-current");
+        if (wasCurrent !== (i === secIdx)) expandSection(reg.items[i], i === secIdx);
         reg.items[i].classList.toggle("is-read", i < secIdx);
         reg.items[i].classList.toggle("is-current", i === secIdx);
       }
     }
-    // 小节展开有过渡，墨条在过渡中和结束后各对位一次
     moveMarker();
-    setTimeout(moveMarker, 320);
-    if (sheetCount) sheetCount.textContent = (secIdx >= 0 ? secIdx + 1 : 0) + " / " + sections.length;
   }
 
   /* ---- 阅读进度条 ---- */
@@ -389,6 +456,7 @@
   document.body.appendChild(topBtn);
 
   var mobileToc = document.querySelector(".post-toc-mobile");
+  var footer = document.querySelector(".site-footer");
   var ticking = false;
   function onScroll() {
     if (ticking) return;
@@ -396,6 +464,10 @@
     requestAnimationFrame(function () {
       var y = scrollTopNow();
       var max = scrollMax();
+      if (footer) {
+        var inset = Math.max(0, window.innerHeight - footer.getBoundingClientRect().top);
+        document.body.style.setProperty("--float-bottom", "max(clamp(20px, 4vh, 48px), " + (inset + 10) + "px)");
+      }
       var ratio = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
       bar.style.transform = "scaleX(" + ratio + ")";
       topBtn.classList.toggle("is-visible", y > 600);

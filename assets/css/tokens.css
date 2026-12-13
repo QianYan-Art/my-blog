@@ -8,7 +8,7 @@
   --ink: #11100D;
   --ink-soft: #231D18;
   --lead: #615B52;
-  --mist: #9B9489;
+  --mist: #766E61;
   --hair: #CBC3B6;
   --verm: #BF3328;
   --verm-deep: #8F251E;
@@ -61,7 +61,10 @@
   --space-8: 96px;
 
   /* ── Type Scale ─────────────────────────────────────── */
-  --text-micro: clamp(9px, 0.78vw, 11px);
+  --text-micro: clamp(11px, 0.84vw, 12px);
+  --text-control: clamp(13px, 1vw, 15px);
+  --control-height: 40px;
+  --section-title: clamp(28px, 3vw, 46px);
   --text-meta:  clamp(11px, 0.95vw, 13px);
   --text-body:  clamp(14px, 1.1vw, 16px);
   --text-lede:  clamp(16px, 1.35vw, 20px);
@@ -84,7 +87,6 @@
   --t-hero-3:   520ms;
   --t-projects: 620ms;
   --t-status:   720ms;
-  --t-caret:    800ms;
   --t-brush:    860ms;
   --t-seal:     920ms;
   --t-corners:  980ms;

@@ -1,54 +1,267 @@
-/* 文章列表分页与搜索的局部样式覆盖 */
-.page--articles .article-search {
-  min-width: 38px;
-  touch-action: manipulation;
+/* 文章索引工具栏：标题旁是年份刻度尺，右侧是搜索与分类页签。
+   两处选中项都由同一笔朱砂（.ink-mark）标出，切换时这一笔滑到新位置。 */
+.archive-page .article-board__toolbar {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: clamp(18px, 2.4vw, 36px);
+}
+
+.archive-page .article-board__title-wrapper { display: contents; }
+.archive-page .article-board__kicker { grid-column: 1 / -1; }
+.archive-page .article-board__toolbar h2 { grid-column: 1; }
+
+/* 朱砂一笔：两端收细，像毛笔落纸。位置与宽度由脚本按选中文字测量。 */
+.ink-mark {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(var(--verm-rgb), .25), var(--verm) 22%, var(--verm) 78%, rgba(var(--verm-rgb), .25));
+  border-radius: 1px;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform .46s cubic-bezier(.65, 0, .25, 1), width .46s cubic-bezier(.65, 0, .25, 1), opacity .2s;
+}
+
+/* ---- 年份表盘 ----
+   刻度沿一段圆弧排开，正中朱砂指针不动，转的是刻度盘。两端由脚本渐隐，像表圈转到视线之外。 */
+.year-dial:not([hidden]) {
+  grid-column: 2;
+  position: relative;
+  width: clamp(200px, 17vw, 260px);
+  height: 58px;
+  margin-bottom: -14px;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.year-dial.is-dragging { cursor: grabbing; }
+.year-dial:focus-visible { outline: none; }
+.year-dial:focus-visible .year-dial__needle { box-shadow: 0 0 0 3px rgba(var(--verm-rgb), .18); }
+
+.year-dial__arc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+}
+
+.year-dial__arc path {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.year-dial__track { position: absolute; inset: 0; }
+
+/* 每个刻度以基线上的一点为原点，按圆心角旋转；刻线向上，年份在刻线之上。 */
+.year-dial__mark {
   position: absolute;
   left: 0;
   top: 0;
-  z-index: 2;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
 }
 
-.page--articles .article-search.is-open,
-.page--articles .article-search:focus-within {
-  width: 100%;
+.year-dial__mark i {
+  position: absolute;
+  left: -.5px;
+  bottom: 0;
+  width: 1px;
+  height: 4px;
+  background: rgba(var(--ink-rgb), .16);
 }
 
-.page--articles .article-board__controls {
+.year-dial__mark.is-major i { height: 7px; background: var(--hair); }
+
+.year-dial__mark b {
+  position: absolute;
+  left: 0;
+  bottom: 11px;
+  padding: 4px 6px;
+  transform: translateX(-50%);
+  color: var(--mist);
+  font: 400 12px/1 var(--font-mono);
+  letter-spacing: .06em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color .2s var(--ease-ink);
+}
+
+.year-dial__mark b.is-word { font-family: var(--font-ui); letter-spacing: .12em; }
+.year-dial__mark b.is-current { color: var(--ink); }
+:where(.can-hover) .year-dial__mark b:not(.is-current):hover { color: var(--ink); }
+
+/* 朱砂指针：钉在基线正中，从弧线下方指向当前刻度。 */
+.year-dial__needle {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: linear-gradient(var(--verm) 60%, rgba(var(--verm-rgb), .2));
+  pointer-events: none;
+  transition: box-shadow .2s;
+}
+
+/* ---- 搜索与分类 ---- */
+.archive-page .article-board__controls {
+  grid-column: 4;
   position: relative;
-  width: 320px;
-  height: 32px;
+  display: flex;
+  align-items: flex-end;
   min-width: 0;
-  max-width: 100%;
-  flex-wrap: nowrap;
-  align-items: center;
+  padding-left: calc(32px + clamp(14px, 1.6vw, 22px));
 }
 
-.page--articles .article-filters {
-  margin-left: 48px;
-  align-items: center;
-  flex-wrap: nowrap;
-  min-width: 0;
-  gap: 8px;
+.article-filters {
+  position: relative;
+  display: flex;
+  gap: clamp(18px, 2vw, 30px);
+  transition: opacity .3s var(--ease-ink) .1s, transform .36s var(--ease-ink) .1s, visibility 0s;
 }
 
-.page--articles .article-filters .article-filter {
-  flex: 0 0 auto;
+.article-filter {
+  position: relative;
+  appearance: none;
+  display: inline-flex;
+  align-items: flex-start;
+  border: 0;
+  background: none;
+  padding: 10px 0;
+  color: var(--lead);
+  font: 400 15px/18px var(--font-ui);
+  letter-spacing: .06em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color .25s var(--ease-ink);
+  touch-action: manipulation;
+}
+
+/* 篇数写成脚注上标：这一栏有几篇，点进去就是几篇。 */
+.article-filter__count {
+  margin: -.1em 0 0 .3em;
+  color: var(--mist);
+  font: 400 10px/1 var(--font-mono);
   letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  transition: color .25s var(--ease-ink);
 }
 
-.page--articles .article-search.is-open + .article-filters,
-.page--articles .article-search:focus-within + .article-filters {
+.article-filter.is-active { color: var(--ink); }
+.article-filter.is-active .article-filter__count { color: var(--verm); }
+:where(.can-hover) .article-filter:not(.is-active):hover { color: var(--ink); }
+.article-filter.is-empty:not(.is-active),
+.article-filter.is-empty:not(.is-active) .article-filter__count { color: rgba(var(--ink-rgb), .3); }
+
+/* 搜索收起时只是一枚放大镜；展开后沿基线向右铺开，分类淡出让位。 */
+.article-search {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 32px;
+  touch-action: manipulation;
+  cursor: pointer;
+  transition: width .24s var(--ease-ink);
+}
+
+.article-search:is(.is-open, :focus-within) {
+  width: 100%;
+  cursor: default;
+  transition: width .4s cubic-bezier(.16, 1, .3, 1);
+}
+
+.archive-page .article-search__field {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 7px;
+  overflow: hidden;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  box-shadow: none;
+  transition: border-color .3s var(--ease-ink);
+}
+
+.archive-page .article-search:is(.is-open, :focus-within) .article-search__field {
+  border-bottom-color: var(--verm);
+  cursor: text;
+}
+
+.archive-page .article-search input { font-size: 15px; }
+.article-search__field input { min-width: 0; }
+.article-search__field .article-search__clear { flex: none; width: 24px; height: 24px; font-size: 14px; }
+:where(.can-hover) .article-search:not(.is-open):hover .article-search__icon { color: var(--ink); }
+
+.article-search:is(.is-open, :focus-within) + .article-filters {
+  opacity: 0;
   visibility: hidden;
+  transform: translateX(16px);
+  pointer-events: none;
+  transition: opacity .16s ease-out, transform .2s ease-out, visibility 0s .2s;
 }
 
-@media (min-width: 721px) {
-  .page--articles .article-filters {
-    flex: 1;
+.article-filter:focus-visible {
+  outline: 1px solid var(--verm);
+  outline-offset: 2px;
+}
+
+/* 卡片区随筛选换页时轻轻浮现。 */
+@keyframes grid-settle {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+.article-grid.is-settling { animation: grid-settle .32s var(--ease-ink); }
+
+@media (max-width: 720px) {
+  .archive-page .article-board__toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
   }
 
-  .page--articles .article-filters .article-filter {
-    flex: 1 0 auto;
+  .year-dial:not([hidden]) { width: 168px; height: 54px; }
+
+  .archive-page .article-board__controls {
+    grid-column: 1 / -1;
+    padding: 0 calc(32px + 12px) 0 0;
+    margin-top: 4px;
   }
+
+  .article-filters {
+    flex: 1;
+    gap: 0;
+    justify-content: space-between;
+  }
+
+  /* 透明触摸边距，补足 44px 点击高度。 */
+  .article-filter::after {
+    content: "";
+    position: absolute;
+    inset: -3px -6px;
+  }
+
+  .article-search { left: auto; right: 0; }
+  .article-search:is(.is-open, :focus-within) + .article-filters { transform: translateX(-16px); }
+  .archive-page .article-search input { font-size: 16px; }
+}
+
+@media (max-width: 360px) {
+  .article-filter__count { display: none; }
 }
 
 .page--articles .article-search__clear[hidden] {
@@ -59,11 +272,6 @@
 
 .page--articles .article-search input::-webkit-search-cancel-button {
   -webkit-appearance: none;
-}
-
-.page--articles .article-search__field:focus-within {
-  outline: 2px solid rgba(var(--verm-rgb), 0.42);
-  outline-offset: 3px;
 }
 
 .page--articles .article-search__clear:focus-visible,
@@ -137,11 +345,10 @@
   padding: 7px 9px;
 }
 
-.page--articles .article-pagination__nav:hover:not(:disabled),
-.page--articles .article-pagination__page:hover:not(.is-current) {
+:where(.can-hover) .page--articles .article-pagination__nav:hover:not(:disabled),
+:where(.can-hover) .page--articles .article-pagination__page:hover:not(.is-current) {
   border-color: var(--verm);
   color: var(--verm);
-  transform: translateY(-1px);
 }
 
 .page--articles .article-pagination__page.is-current {
@@ -205,14 +412,6 @@
 }
 
 @media (max-width: 720px) {
-  .page--articles .article-board__controls {
-    width: 100%;
-  }
-
-  .page--articles .article-filter {
-    padding-inline: 9px;
-  }
-
   .page--articles .article-pagination {
     align-items: flex-start;
     flex-direction: column;

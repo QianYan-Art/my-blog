@@ -49,6 +49,7 @@
 }
 
 .plate-pane {
+  mix-blend-mode: multiply;
   position: absolute;
   right: 0;
   top: var(--page-top); /* 与左栏 padding-top 相同：右栏 QY.01 行与左栏眉题同一行 */
@@ -84,27 +85,24 @@
 
 /* ---- Responsive breakpoints ---- */
 
-/* Tablet: 721px – 1199px */
-@media (max-width: 1200px) {
-  :root {
-    --split-left: 52%;
-    --split-right: 48%;
-  }
-
-  .hero-split {
-  }
-}
-
 /* 窄平板：标题最小字号固定，给左栏留足空间，避免插图贴近标题 */
-@media (max-width: 1000px) {
+@media (min-width: 721px) and (max-width: 1000px) {
   :root {
     --split-left: 60%;
     --split-right: 40%;
+  }
+
+  .hero-pane .hero-title {
+    font-size: min(6.65vw, 50px);
   }
 }
 
 /* Mobile: ≤ 720px */
 @media (max-width: 720px) {
+  :root {
+    --page-top: 28px;
+  }
+
   .page {
     padding: 0 clamp(18px, 4.6vw, 22px);
   }
@@ -112,7 +110,7 @@
   .hero-split {
     display: flex;
     flex-direction: column;
-    gap: 36px; /* 与各页手机端“左栏末尾 → 编号行”间距一致 */
+    gap: 20px;
     min-height: auto;
     overflow: visible;
     padding-block: 0 var(--space-5);

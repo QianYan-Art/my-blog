@@ -125,12 +125,6 @@
   --reveal-delay: var(--t-status);
 }
 
-.hero-title__caret {
-  --reveal-delay: var(--t-caret);
-  animation: caret-blink 1s step-end infinite;
-  animation-delay: var(--reveal-delay);
-}
-
 .site-nav__mark {
   --reveal-delay: var(--t-seal);
   animation: stamp-diamond 820ms var(--ease-brush) both;
@@ -141,6 +135,21 @@
   --reveal-delay: var(--t-corners);
   animation: corner-fade 680ms var(--ease-ink) both;
   animation-delay: var(--reveal-delay);
+}
+
+
+/* 站内跳转保留短淡入，避免重复播放整段书写。 */
+.internal-visit .reveal,
+.internal-visit .site-nav__mark,
+.internal-visit .article-card,
+.internal-visit .work-card:not(:target) {
+  animation-delay: 0ms;
+  animation-duration: 180ms;
+}
+
+.internal-visit .reveal--write {
+  clip-path: none;
+  animation-name: reveal-rise;
 }
 
 
@@ -155,11 +164,6 @@
     opacity: 1;
     transform: none;
     clip-path: none;
-  }
-
-  .hero-title__caret {
-    animation: none;
-    opacity: 0;
   }
 
   .site-nav__mark {
@@ -188,4 +192,11 @@
 
 @keyframes fade-in {
   from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
 }

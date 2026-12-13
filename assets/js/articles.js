@@ -22,6 +22,11 @@
   var articles = [];
   /** @type {Array<Record<string, any>>} 当前筛选结果。 */
   var visibleArticles = [];
+  var yearRule = doc && doc.getElementById ? doc.getElementById('articleYears') : null;
+  /** @type {string[]} 索引中出现的年份，升序，供刻度尺与 URL 校验使用。 */
+  var availableYears = [];
+  var INK_MARK = '<span class="ink-mark" aria-hidden="true"></span>';
+  var year = '';
   var active = 'all';
   var query = '';
   var pageSize = DEFAULT_PAGE_SIZE;
@@ -175,12 +180,13 @@
 
   function parseListState(search) {
     var params = readSearchParams(search);
-    var hasState = ['q', 'category', 'page', 'size'].some(function(key) {
+    var hasState = ['q', 'category', 'page', 'size', 'year'].some(function(key) {
       return params.has(key);
     });
     var category = params.has('category') ? String(params.get('category') || '') : 'all';
     return {
       hasUrlState: hasState,
+      year: params.get('year') || '',
       query: params.has('q') ? normalizeText(params.get('q')) : '',
       active: category || 'all',
       page: params.has('page') ? normalizePageNumber(params.get('page')) : 1,
@@ -196,6 +202,7 @@
     var safeSize = normalizePageSize(source.pageSize == null ? source.size : source.pageSize);
     var safeQuery = normalizeText(source.query);
     var safeCategory = String(source.active || source.category || 'all');
+    if (/^\d{4}$/.test(source.year)) parts.push('year=' + source.year);
     if (safePage > 1) parts.push('page=' + encodeURIComponent(String(safePage)));
     if (safeSize !== DEFAULT_PAGE_SIZE) parts.push('size=' + encodeURIComponent(String(safeSize)));
     if (safeQuery) parts.push('q=' + encodeURIComponent(safeQuery));
@@ -227,23 +234,80 @@
     if (!filters) return;
     Array.prototype.forEach.call(filters.querySelectorAll('.article-filter'), function(button) {
       button.classList.toggle('is-active', button.dataset.filter === active);
+      button.setAttribute('aria-pressed', String(button.dataset.filter === active));
     });
+    placeInk(filters, '.article-filter.is-active');
   }
 
-  function renderFilters(items) {
-    if (!filters) return;
-    var categories = getCategories(items);
-    categories.sort(function(a, b) {
-      var order = { "本地记录": 1, "服务器记录": 2 };
-      var orderA = order[a] || 99;
-      var orderB = order[b] || 99;
-      return orderA - orderB;
+  // 把容器里的朱砂一笔移到选中项的文字下方。首次定位不做过渡，之后由 CSS 过渡滑动。
+  function placeInk(container, activeSelector) {
+    if (!container || !container.querySelector) return;
+    var ink = container.querySelector('.ink-mark');
+    var active = container.querySelector(activeSelector);
+    if (!ink || !ink.style) return;
+    if (!active) {
+      ink.style.opacity = '0';
+      return;
+    }
+    var label = active.querySelector('[data-ink]') || active;
+    var box = container.getBoundingClientRect();
+    var rect = label.getBoundingClientRect();
+    if (!rect.width) return;
+    if (!ink.dataset.placed) ink.style.transition = 'none';
+    ink.style.width = rect.width + 'px';
+    ink.style.transform = 'translateX(' + (rect.left - box.left) + 'px)';
+    ink.style.opacity = '1';
+    if (!ink.dataset.placed) {
+      ink.dataset.placed = 'true';
+      void ink.offsetWidth;
+      ink.style.transition = '';
+    }
+  }
+
+  function placeAllInk() {
+    placeInk(filters, '.article-filter.is-active');
+  }
+
+  // 分类顺序由同步脚本写入索引；旧索引没有该字段时按文章出现顺序。
+  function orderCategories(items, preferred) {
+    var present = getCategories(items);
+    var ordered = (Array.isArray(preferred) ? preferred : []).filter(function(category) {
+      return present.indexOf(category) !== -1;
     });
-    filters.innerHTML = '<button class="article-filter is-active" type="button" data-filter="all">全部</button>' +
-      categories.map(function(category) {
-        return '<button class="article-filter" type="button" data-filter="' + escapeHtml(category) + '">' + escapeHtml(category) + '</button>';
-      }).join('');
+    return ordered.concat(present.filter(function(category) {
+      return ordered.indexOf(category) === -1;
+    }));
+  }
+
+  function filterButton(value, label) {
+    return '<button class="article-filter" type="button" data-filter="' + escapeHtml(value) + '" data-label="' + escapeHtml(label) + '">' +
+      '<span data-ink>' + escapeHtml(label) + '</span><span class="article-filter__count" aria-hidden="true"></span></button>';
+  }
+
+  function renderFilters(items, preferred) {
+    if (!filters) return;
+    filters.innerHTML = filterButton('all', '全部') +
+      orderCategories(items || [], preferred).map(function(category) {
+        return filterButton(category, category);
+      }).join('') + INK_MARK;
     updateFilterButtons();
+  }
+
+  // 篇数按当前年份与搜索词计算，即点下该分类后会看到的篇数；为 0 时按钮变淡。
+  // 篇数只在宽屏显示，读屏从 aria-label 获得。
+  function updateFilterCounts(pool) {
+    if (!filters) return;
+    Array.prototype.forEach.call(filters.querySelectorAll('.article-filter'), function(button) {
+      var value = button.dataset.filter;
+      var total = value === 'all' ? pool.length : pool.filter(function(item) {
+        return getCategories([item])[0] === value;
+      }).length;
+      var counter = button.querySelector('.article-filter__count');
+      if (counter) counter.textContent = String(total);
+      button.setAttribute('aria-label', (button.dataset.label || value) + '，' + total + ' 篇');
+      button.classList.toggle('is-empty', total === 0);
+    });
+    placeInk(filters, '.article-filter.is-active');
   }
 
   // 卡片右下角显示文章字数（同步时计算）；旧索引没有字数时退回阅读时长
@@ -251,6 +315,12 @@
     var count = Number(item.wordCount);
     if (count > 0) return count.toLocaleString('en-US') + ' 字';
     return item.readingTime ? item.readingTime + ' 阅读' : '阅读';
+  }
+
+  // 旧索引的摘要已被压成一行，移除开头的日期字段，保留后续正文。
+  function cardSummary(item) {
+    var text = String(item.summary || '').replace(/^(?:(?:记录日期|最后更新(?:日期)?|更新日期)[:：]\s*\d{4}-\d{2}-\d{2}(?:（[^）]*）)?[。.]?\s*)+/, '');
+    return text.replace(/^(?:适用)?范围[:：]\s*/, '') || '这篇文章还没有摘要，但已经被安静地装进了索引。';
   }
 
   function buildArticleCard(item, index) {
@@ -269,7 +339,7 @@
       '      <span>' + escapeHtml(formatDate(item.date)) + '</span>',
       '    </div>',
       '    <h3>' + escapeHtml(item.title) + '</h3>',
-      '    <p>' + escapeHtml(item.summary || '这篇文章还没有摘要，但已经被安静地装进了索引。') + '</p>',
+      '    <p>' + escapeHtml(cardSummary(item)) + '</p>',
       '    <div class="article-card__foot">',
       '      <div class="article-card__tags">' + tags + '</div>',
       '      <span class="article-card__read">' + escapeHtml(formatWordCount(item)) + ' →</span>',
@@ -286,6 +356,7 @@
   function emptyMessage() {
     if (loadError) return '文章索引暂时无法读取。';
     if (query) return '没有找到匹配的文章。';
+    if (year && active !== 'all') return year + ' 年还没有「' + active + '」的文章。';
     if (active !== 'all') return '这个分类下暂时没有文章。';
     return '暂时没有文章。';
   }
@@ -351,8 +422,22 @@
       return buildArticleCard(item, start + index);
     }).join('');
     grid.setAttribute('aria-busy', 'false');
+    settleGrid();
     updateCount();
     renderPagination();
+  }
+
+  // 首屏由页面入场动画负责；之后每次筛选、翻页让卡片区轻轻浮现，避免内容硬切。
+  var gridReady = false;
+  function settleGrid() {
+    if (!gridReady) {
+      gridReady = true;
+      return;
+    }
+    if (!grid.classList) return;
+    grid.classList.toggle('is-settling', false);
+    void grid.offsetWidth;
+    grid.classList.toggle('is-settling', true);
   }
 
   function updateUrl() {
@@ -361,10 +446,11 @@
     var encoded = serializeListState({
       page: currentPage,
       pageSize: pageSize,
+      year: year,
       query: query,
       active: active
     });
-    ['page', 'size', 'q', 'category'].forEach(function(key) {
+    ['page', 'size', 'q', 'category', 'year'].forEach(function(key) {
       params.delete(key);
     });
     if (encoded) {
@@ -397,6 +483,7 @@
       if (!saved || (saved.path && saved.path !== win.location.pathname)) return null;
       return {
         hasUrlState: true,
+        year: saved.year || '',
         query: normalizeText(saved.query),
         active: String(saved.active || 'all'),
         page: normalizePageNumber(saved.page),
@@ -413,6 +500,7 @@
     try {
       storage.setItem(RETURN_STATE_KEY, JSON.stringify({
         path: win.location.pathname,
+        year: year,
         query: query,
         active: active,
         page: currentPage,
@@ -434,9 +522,12 @@
   }
 
   function refreshVisible(resetToFirst) {
-    visibleArticles = /** @type {any[]} */ (articles).filter(function(item) {
-      var categoryMatched = active === 'all' || getCategories([item])[0] === active;
-      return categoryMatched && matchesSearch(item);
+    var pool = /** @type {any[]} */ (articles).filter(function(item) {
+      return (!year || String(item.date).slice(0, 4) === year) && matchesSearch(item);
+    });
+    updateFilterCounts(pool);
+    visibleArticles = pool.filter(function(item) {
+      return active === 'all' || getCategories([item])[0] === active;
     });
     if (resetToFirst) currentPage = 1;
     renderPage();
@@ -484,6 +575,7 @@
   function restoreFromUrl() {
     var state = parseListState(win.location ? win.location.search : '');
     query = state.query;
+    setYear(state.year, true);
     pageSize = state.pageSize;
     currentPage = state.page;
     active = isKnownFilter(state.active) ? state.active : 'all';
@@ -511,6 +603,7 @@
     },
     normalizePageSize: normalizePageSize,
     normalizeText: normalizeText,
+    orderCategories: orderCategories,
     parseListState: parseListState,
     serializeListState: serializeListState
   };
@@ -527,6 +620,31 @@
   updateSearchClear();
   setSearchOpen(Boolean(query));
   grid.setAttribute('aria-busy', 'true');
+
+  // 年份表盘由 year-dial.js 提供；缺少时年份仍可通过 URL 筛选。
+  var yearDial = yearRule && win.YearDial ? win.YearDial(yearRule, {
+    onChange: function(value) {
+      if (value === year) return;
+      setYear(value);
+      refreshVisible(true);
+    }
+  }) : null;
+
+  // 年份升序排开，“全部”放在最右端：默认对准“全部”，往左一格就是最新一年。
+  function renderYears() {
+    if (!yearRule) return;
+    yearRule.hidden = availableYears.length < 2;
+    if (!yearDial || yearRule.hidden) return;
+    yearDial.setItems(availableYears.map(function(value) {
+      return { value: value, label: value, text: value + ' 年' };
+    }).concat([{ value: '', label: '全部', text: '全部年份' }]));
+  }
+
+  function setYear(value, animate) {
+    var next = String(value || '');
+    year = availableYears.indexOf(next) === -1 ? '' : next;
+    if (yearDial && !yearRule.hidden) yearDial.setValue(year, animate);
+  }
 
   if (filters) {
     filters.addEventListener('click', function(event) {
@@ -671,7 +789,10 @@
 
   if (win.addEventListener) {
     win.addEventListener('popstate', restoreFromUrl);
+    win.addEventListener('resize', placeAllInk);
   }
+  // 网页字体到位后文字宽度会变，重新对齐朱砂。
+  if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(placeAllInk);
 
   if (typeof win.fetch === 'function') {
     win.fetch('/assets/data/articles.json', { cache: 'no-store' })
@@ -681,7 +802,14 @@
       })
       .then(function(data) {
         articles = (data.articles || []).slice().sort(compareByDateDesc);
-        renderFilters(articles);
+        availableYears = articles.reduce(function(result, item) {
+          var value = String(item.date).slice(0, 4);
+          if (/^\d{4}$/.test(value) && result.indexOf(value) === -1) result.push(value);
+          return result;
+        }, []).sort();
+        renderYears();
+        setYear(initialState.year);
+        renderFilters(articles, data.categories);
         if (!isKnownFilter(active)) active = 'all';
         updateFilterButtons();
         updateSearchClear();
