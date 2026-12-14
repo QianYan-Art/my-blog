@@ -1,11 +1,13 @@
-/* 环境画布用插图的 418 像素坐标；人物画布用原图 1254 像素坐标，两者正好差 3 倍。 */
+/* 动画按原图坐标合成，人物和环境共用 418 格显示精度。 */
 (function () {
   var frame = document.getElementById('plateFrame');
   if (!frame) return;
   var art = frame.querySelector('.plate__art');
   var air = frame.querySelector('.plate__air').getContext('2d');
-  var scene = frame.querySelector('.plate__steam').getContext('2d');
-  if (!air || !scene || !art) return;
+  var output = frame.querySelector('.plate__steam').getContext('2d');
+  if (!air || !output || !art) return;
+  var scene;
+  output.imageSmoothingQuality = 'high';
   var SCALE = 3;
 
   // 远山和街屋只画一次，透过静态插图的窗格显示。
@@ -222,9 +224,9 @@
     // 智乃：窗框与拱窗之间、腰线以上，头顶最多抬 4 像素
     { poly: [[668,150],[828,150],[880,190],[893,240],[895,330],[895,735],[668,735]],
       anchor: 735, amp: 4, period: 4.4, phase: 0 },
-    // 垂耳兔：书本左侧、桌面以上，睡得更沉，起伏更慢
+    // 背部起伏约两个显示像素，前爪和桌面保持不动。
     { poly: [[124,712],[124,660],[150,610],[195,592],[245,592],[278,612],[299,640],[301,712]],
-      anchor: 705, amp: 3, period: 5.6, phase: 0.35 }
+      anchor: 705, amp: 7, period: 5.6, phase: 0.35 }
   ];
   var EYES = [
     { erase: [[656,398],[663,395],[672,394],[684,396],[691,401],[695,410],[696,422],[693,429],[686,429],[677,425],[667,417],[658,409]],
@@ -360,6 +362,7 @@
   function prepareFigure() {
     if (figureReady || !art.naturalWidth) return;
     try {
+      scene = canvasOf(art.naturalWidth, art.naturalHeight);
       BODIES.forEach(function (b) { b.mask = buildMask(b.poly); });
       EYES.forEach(function (e) { e.sprite = buildLash(e.lash); });
       HAIRS.forEach(buildHair);
@@ -368,7 +371,6 @@
     }
     figureReady = true;
     sync();
-    frame.classList.add('is-live');
   }
 
   function breath(body, t) {
@@ -395,6 +397,28 @@
     scene.drawImage(m.canvas, m.x, m.y);
     scene.globalCompositeOperation = 'source-over';
     scene.drawImage(work.canvas, m.x, m.y);
+  }
+
+  // 垂耳贴在桌面上，偶尔向外轻拨一下再慢慢收回。沿用已经画好呼吸的这一帧。
+  var earPatch = canvasOf(84, 84);
+  function twitchEar(t) {
+    var phase = t % 23;
+    var elapsed = phase < 16.7 ? phase - 3.3 : phase - 16.7;
+    if (elapsed <= 0 || elapsed >= 0.7) return;
+    var u = elapsed < 0.2 ? elapsed / 0.2 : (0.7 - elapsed) / 0.5;
+    var offset = 5 * u * u * (3 - 2 * u);
+    var x = 150, y = 642, w = earPatch.canvas.width, h = earPatch.canvas.height;
+    var mid = w / 2;
+    earPatch.clearRect(0, 0, w, h);
+    earPatch.drawImage(scene.canvas, x, y, w, h, 0, 0, w, h);
+    // 耳根和贴桌的下边缘不动，两侧逐渐收窄位移，避免整块平移露出接缝。
+    for (var row = 0; row < h; row++) {
+      var weight = Math.min(row / 65, (h - row) / 19);
+      var shift = Math.round(offset * weight * weight);
+      if (!shift) continue;
+      scene.drawImage(earPatch.canvas, 0, row, mid, 1, x, y + row, mid - shift, 1);
+      scene.drawImage(earPatch.canvas, mid, row, w - mid, 1, x + mid - shift, y + row, w - mid + shift, 1);
+    }
   }
 
   function blinkLevel(t) {
@@ -450,8 +474,15 @@
     // 头发整块替换像素，先画；身体蒙版、眼睛和热气随后叠在上面。
     HAIRS.forEach(function (hair) { drawHair(hair, t); });
     BODIES.forEach(function (b, i) { drawBody(b, i ? breath(b, t) : lift); });
+    twitchEar(t);
     drawEyes(blinkLevel(t), liftAt(girl, lift, EYE_Y));
     drawSteam(t, liftAt(girl, lift, CUP_Y));
+
+    // 最后统一采样，保留眨眼和发丝的小幅位移，不让五官单独呈现高清线条。
+    output.clearRect(0, 0, output.canvas.width, output.canvas.height);
+    output.drawImage(scene.canvas, 0, 0, output.canvas.width, output.canvas.height);
+    // 后台标签会暂停绘制，首帧成功写入后才能隐藏静态图。
+    if (!frame.classList.contains('is-live')) frame.classList.add('is-live');
   }
 
   var visible = true;

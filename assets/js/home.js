@@ -48,17 +48,12 @@
     fitTextBlock(document.querySelector('.hero-title'), { min: 30, step: 1 });
   }
 
-  /* 首页跨栏对齐：
-     1) “阅读文章”按钮下缘 ↔ 右侧人物四角边框下框线
-     2) “FIG.0.1 功不唐捐”行中心 ↔ 右侧题记块中心
-     左右两栏排版独立，字体/视口一变静态 margin 就漂，这里按实际渲染位置校准 */
+  /* 首页插画的上下角框分别对齐标题顶部和阅读按钮下缘。 */
   function alignHero() {
     var actions = document.querySelector('.hero-actions');
     var cta = actions && actions.querySelector('.cta');
     var pane = document.querySelector('.plate-pane');
     var frameWrap = document.querySelector('.plate__frame-wrap');
-    var caption = document.querySelector('.plate__caption');
-    var prop = document.querySelector('.plate__prop');
     var figure = document.querySelector('.plate__figure');
     var paneHead = pane && pane.querySelector('.plate__head');
     if (!actions || !cta || !pane || !frameWrap) return;
@@ -75,7 +70,6 @@
     frameWrap.style.height = '';
     if (paneHead) { paneHead.style.width = ''; paneHead.style.marginLeft = ''; }
     actions.style.marginTop = '';
-    if (caption) caption.style.marginTop = '';
     if (window.innerWidth <= 720) return; // 移动端纵排，无需跨栏对齐
 
     // 约束零（右栏有编号行时）：插图按“衬纸装裱”排——
@@ -111,18 +105,6 @@
       var base = parseFloat(getComputedStyle(actions).marginTop) || 0;
       var next = base - d1;
       if (next > 0) actions.style.marginTop = next + 'px';
-    }
-
-    // 约束二：FIG 行中心 == 题记块中心（在约束一生效后的位置上微调 caption）。
-    if (caption && prop) {
-      var cRect = caption.getBoundingClientRect();
-      var pRect = prop.getBoundingClientRect();
-      var d2 = (pRect.top + pRect.height / 2) - (cRect.top + cRect.height / 2);
-      var base2 = parseFloat(getComputedStyle(caption).marginTop) || 0;
-      var next2 = base2 + d2;
-      if (Math.abs(d2) > 0.5 && next2 > 4) {
-        caption.style.marginTop = next2 + 'px';
-      }
     }
   }
 

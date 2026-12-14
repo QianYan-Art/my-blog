@@ -50,10 +50,9 @@
 
 .plate-pane {
   mix-blend-mode: multiply;
-  position: absolute;
-  right: 0;
-  top: var(--page-top); /* 与左栏 padding-top 相同：右栏 QY.01 行与左栏眉题同一行 */
-  bottom: clamp(20px, 3vh, 40px); /* 确保不与页脚重叠 */
+  position: relative;
+  padding-top: var(--page-top);
+  padding-bottom: clamp(20px, 3vh, 40px);
   width: var(--split-right, 37%);
   display: flex;
   flex-direction: column;
@@ -64,9 +63,14 @@
   z-index: 1;
 }
 
-/* Central divider —已按需求移除（人物左侧那条竖线） */
-.hero-split::before {
-  content: none;
+/* 裁切角向外伸出 8px，按可见边缘对齐其他页面的右栏。 */
+@media (width > 1100px) {
+  .hero-split {
+    --split-left: 50%;
+    --split-right: 50%;
+  }
+
+  .plate-pane { padding-left: calc(var(--hero-gap) / 2 + 8px); }
 }
 
 /* ---- Home sections ---- */
@@ -130,10 +134,6 @@
 
   .hero-pane {
     padding-top: var(--page-top);
-  }
-
-  .hero-split::before {
-    display: none;
   }
 
   /* Hide ornamentation on mobile */

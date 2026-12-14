@@ -43,7 +43,8 @@
   --font-ui: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   /* 各页大标题（首页、文章、项目、关于、404）共用一个字号，按宽度在 layout.css 里分档。 */
   --page-title-size: clamp(50px, 5vw, 90px);
-  --font-display: "Newsreader", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+  --font-serif-zh: "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+  --font-display: "Newsreader", var(--font-serif-zh);
   --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
 
   /* ── Layout ─────────────────────────────────────────── */
@@ -51,6 +52,7 @@
   --page-pad-x: clamp(30px, 7.8vw, 150px);
   /* 导航红线到各页眉题（§ …）的统一间距：首页、文章、项目、关于、404 共用 */
   --page-top: clamp(40px, 6vh, 64px);
+  --hero-gap: clamp(36px, 6vw, 98px);
   --split-left: 52%;
   --split-right: 48%;
 
