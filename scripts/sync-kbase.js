@@ -520,9 +520,9 @@ function renderPost(article, markdown) {
       svg: { fontCache: "global" }
     };
   </script>
-  <script defer src="/assets/vendor/mathjax/tex-svg.js?v=20261214m"></script>` : "";
+  <script defer src="/assets/vendor/mathjax/tex-svg.js?v=20261214n"></script>` : "";
   const highlightAsset = content.includes("<pre><code")
-    ? `<script src="/assets/vendor/highlight/highlight.min.js?v=20261214m"></script>`
+    ? `<script src="/assets/vendor/highlight/highlight.min.js?v=20261214n"></script>`
     : "";
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -534,14 +534,14 @@ function renderPost(article, markdown) {
   <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg?v=20260526a">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png?v=20260526a">
   <link rel="shortcut icon" href="/assets/img/favicon-32.png?v=20260526a">
-  <link rel="stylesheet" href="/assets/css/fonts.css?v=20261214m">
-  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261214m">
-  <link rel="stylesheet" href="/assets/css/base.css?v=20261214m">
-  <link rel="stylesheet" href="/assets/css/layout.css?v=20261214m">
-  <link rel="stylesheet" href="/assets/css/components.css?v=20261214m">
-  <link rel="stylesheet" href="/assets/css/articles.css?v=20261214m">
-  <link rel="stylesheet" href="/assets/css/post.css?v=20261214m">
-  <link rel="stylesheet" href="/assets/css/motion.css?v=20261214m">
+  <link rel="stylesheet" href="/assets/css/fonts.css?v=20261214n">
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261214n">
+  <link rel="stylesheet" href="/assets/css/base.css?v=20261214n">
+  <link rel="stylesheet" href="/assets/css/layout.css?v=20261214n">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261214n">
+  <link rel="stylesheet" href="/assets/css/articles.css?v=20261214n">
+  <link rel="stylesheet" href="/assets/css/post.css?v=20261214n">
+  <link rel="stylesheet" href="/assets/css/motion.css?v=20261214n">
   ${mathAssets}
 </head>
 <body class="page page--articles">
@@ -589,9 +589,9 @@ function renderPost(article, markdown) {
       </div>
     </div>
   </footer>
-  <script src="/assets/js/home.js?v=20261214m"></script>
+  <script src="/assets/js/home.js?v=20261214n"></script>
   ${highlightAsset}
-  <script src="/assets/js/post.js?v=20261214m"></script>
+  <script src="/assets/js/post.js?v=20261214n"></script>
 </body>
 </html>`;
 }

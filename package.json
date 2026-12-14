@@ -8,7 +8,7 @@
     "start": "node server.js",
     "dev": "node server.js",
     "check:syntax": "node scripts/check-syntax.js",
-    "test": "node scripts/test-article-pagination.js && node scripts/test-footer.js && node scripts/test-sync-fallback.js && node scripts/test-sync-placeholder.js && node scripts/test-sync-slugs.js && node scripts/test-article-assets.js",
+    "test": "node scripts/test-article-pagination.js && node scripts/test-footer.js && node scripts/test-sync-fallback.js && node scripts/test-sync-placeholder.js && node scripts/test-sync-slugs.js && node scripts/test-article-assets.js && node scripts/test-ui-alignment.js",
     "sync:shell": "node scripts/sync-shell.js",
     "check": "node scripts/sync-shell.js --check && npm run check:syntax && npm test",
     "bump:assets": "node scripts/bump-assets-version.js",

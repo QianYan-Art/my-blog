@@ -103,6 +103,7 @@ npm run sync:kbase
 - `scripts/test-sync-placeholder.js`：在临时目录运行同步脚本副本，验证整体替换文章目录时保留占位说明
 - `scripts/test-sync-slugs.js`：验证短链接、目录移动、归档、改名、同名冲突与下线处理
 - `scripts/test-article-assets.js`：验证 MathJax / highlight.js 按需加载及字体 CSS 并行加载
+- `scripts/test-ui-alignment.js`：通过本机无头浏览器验证顶栏、CTA、文章工具栏搜索放大镜与分类页签等可见图标文字对齐（未安装浏览器环境自动跳过）
 - `ops/blog-sync-kbase.sh`：服务器定时同步脚本模板
 - `assets/data/README.md`：文章索引生成产物的占位说明
 - `posts/kbase/README.md`：文章详情页生成目录的占位说明

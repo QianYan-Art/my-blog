@@ -119,6 +119,10 @@
 
 /* ---- 搜索与分类 ---- */
 .archive-page .article-board__controls {
+  /* 搜索框与分类页签共用同一套上下留白与行高基准，保证放大镜与文字中心始终齐平。 */
+  --controls-pt: 14px;
+  --controls-pb: 6px;
+  --controls-lh: 18px;
   grid-column: 4;
   position: relative;
   display: flex;
@@ -141,9 +145,9 @@
   align-items: flex-start;
   border: 0;
   background: none;
-  padding: 14px 0 6px;
+  padding: var(--controls-pt) 0 var(--controls-pb);
   color: var(--lead);
-  font: 400 15px/18px var(--font-ui);
+  font: 400 15px/var(--controls-lh) var(--font-ui);
   letter-spacing: .06em;
   white-space: nowrap;
   cursor: pointer;
@@ -188,8 +192,8 @@
 .archive-page .article-search__field {
   display: flex;
   align-items: center;
-  height: 38px;
-  padding: 0 7px;
+  height: calc(var(--controls-pt) + var(--controls-lh) + var(--controls-pb));
+  padding: var(--controls-pt) 7px calc(var(--controls-pb) - 1px);
   overflow: hidden;
   border: 0;
   border-bottom: 1px solid transparent;
@@ -198,14 +202,29 @@
   transition: border-color .3s var(--ease-ink);
 }
 
+.archive-page .article-search__icon {
+  /* 放大镜 SVG 镜圈圆心偏上 1px，桌面端下移 2px 以对齐汉字视觉中轴。 */
+  transform: translateY(2px);
+}
+
 .archive-page .article-search:is(.is-open, :focus-within) .article-search__field {
   border-bottom-color: var(--verm);
   cursor: text;
 }
 
-.archive-page .article-search input { font-size: 15px; }
+.archive-page .article-search input {
+  font-size: 15px;
+  height: var(--controls-lh);
+  line-height: var(--controls-lh);
+}
 .article-search__field input { min-width: 0; }
-.article-search__field .article-search__clear { flex: none; width: 24px; height: 24px; font-size: 14px; }
+.article-search__field .article-search__clear {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-block: -2px;
+  font-size: 14px;
+}
 :where(.can-hover) .article-search:not(.is-open):hover .article-search__icon { color: var(--ink); }
 
 .article-search:is(.is-open, :focus-within) + .article-filters {
@@ -256,6 +275,7 @@
   }
 
   .article-search { left: auto; right: 0; }
+  .archive-page .article-search__icon { transform: translateY(1px); }
   .article-search:is(.is-open, :focus-within) + .article-filters { transform: translateX(-16px); }
   .archive-page .article-search input { font-size: 16px; }
 }
