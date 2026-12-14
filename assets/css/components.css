@@ -16,6 +16,7 @@
 .site-nav__brand {
   font-family: var(--font-serif-zh);
   font-size: clamp(15px, 1.4vw, 20px);
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -95,6 +96,7 @@
 .site-nav__github {
   font-family: var(--font-mono);
   font-size: 13px;
+  font-weight: 700;
   min-height: 44px;
   letter-spacing: 0.13em;
   color: rgba(var(--ink-rgb), 0.56);
@@ -893,15 +895,21 @@
     display: grid;
     place-items: center;
     justify-self: end;
-    width: 18px;
+    width: 20px;
     height: 44px;
+    color: var(--ink-soft);
   }
 
-  /* 布局按 18px 图标可视宽度占位以保证导航视觉居中，同时保留 44px 触控热区。 */
+  .site-nav__github-mobile svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* 布局按 20px 图标可视宽度占位以保证导航视觉居中，同时保留 44px 触控热区。 */
   .site-nav__github-mobile::before {
     content: "";
     position: absolute;
-    inset: 0 -10px 0 -16px;
+    inset: 0 -10px 0 -14px;
   }
 
   .site-nav__links {
