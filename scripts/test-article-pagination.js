@@ -8,194 +8,158 @@ const vm = require('vm');
 const articleScript = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'articles.js'), 'utf8');
 const postScript = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'post.js'), 'utf8');
 
-function loadPaginationApi() {
-  const window = {};
-  const context = vm.createContext({ window, Promise, URL, URLSearchParams });
-  vm.runInContext(articleScript, context, { filename: 'assets/js/articles.js' });
-  return window.ArticleList;
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
+const decodeHtml = (s) => String(s || '').replace(/&(amp|lt|gt|quot|#39);/g, (_, k) => ENTITIES[k] || '');
+const toCamel = (s) => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+
+function matchesSelector(el, selector) {
+  const attrs = [];
+  const classes = [];
+  const tag = String(selector || '').trim()
+    .replace(/\[([^\]=]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/g, (_, k, a, b, c) => (attrs.push([k.trim().toLowerCase(), a ?? b ?? c ?? null]), ''))
+    .replace(/\.([a-zA-Z0-9_-]+)/g, (_, c) => (classes.push(c), ''));
+  if (tag && el.tagName !== tag.toUpperCase()) return false;
+  if (classes.some((c) => !el.classList.contains(c))) return false;
+  return attrs.every(([k, v]) => el.getAttribute(k) !== null && (v === null || el.getAttribute(k) === v));
 }
 
-const paginationApi = loadPaginationApi();
-
-class FakeClassList {
-  constructor(value) {
-    this.values = new Set(String(value || '').split(/\s+/).filter(Boolean));
-  }
-
-  toggle(name, force) {
-    const next = force == null ? !this.values.has(name) : Boolean(force);
-    if (next) this.values.add(name);
-    else this.values.delete(name);
-    return next;
-  }
-
-  contains(name) {
-    return this.values.has(name);
-  }
-}
-
-class FakeElement {
-  constructor(document, tagName, id, className) {
-    this.ownerDocument = document;
-    this.tagName = String(tagName || 'div').toUpperCase();
-    this.id = id || '';
-    this.classList = new FakeClassList(className);
-    this.dataset = {};
-    this.listeners = {};
-    this.attributes = {};
-    this.innerHTML = '';
-    this.textContent = '';
-    this.value = '';
-    this.hidden = false;
-    this.disabled = false;
-    this.isContentEditable = false;
-    this.isArticleLink = false;
-  }
-
-  addEventListener(type, handler) {
-    (this.listeners[type] || (this.listeners[type] = [])).push(handler);
-  }
-
-  dispatch(type, init) {
-    const event = Object.assign({
-      type,
-      target: this,
-      defaultPrevented: false,
-      preventDefault() {
-        this.defaultPrevented = true;
+function parseHtmlInto(html, doc, root) {
+  const stack = [root];
+  const tokenRe = /<\/?([a-zA-Z0-9-]+)([^>]*)>|([^<]+)/g;
+  const attrRe = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=>]+)))?/g;
+  for (let m; (m = tokenRe.exec(html));) {
+    const parent = stack[stack.length - 1];
+    if (m[3] !== undefined) { parent._text += decodeHtml(m[3]); continue; }
+    const tag = m[1].toLowerCase();
+    if (m[0][1] === '/') {
+      const idx = stack.findLastIndex((n, i) => i > 0 && n.tagName.toLowerCase() === tag);
+      if (idx > 0) stack.length = idx;
+      continue;
+    }
+    const el = new DomElement(doc, tag);
+    for (let a; (a = attrRe.exec(m[2]));) {
+      const key = a[1].toLowerCase();
+      const val = decodeHtml(a[2] ?? a[3] ?? a[4] ?? '');
+      if (key === 'id') el.id = val;
+      if (key === 'class') val.split(/\s+/).filter(Boolean).forEach((c) => el.classList.toggle(c, true));
+      else {
+        el.setAttribute(key, val);
+        if (key.startsWith('data-')) el.dataset[toCamel(key.slice(5))] = val;
       }
-    }, init || {});
-    (this.listeners[type] || []).forEach((handler) => handler.call(this, event));
+    }
+    parent.append(el);
+    if (!VOID_TAGS.has(tag) && !m[2].trim().endsWith('/')) stack.push(el);
+  }
+}
+
+class DomEventHub {
+  constructor() { this.listeners = {}; }
+  addEventListener(type, fn) { (this.listeners[type] || (this.listeners[type] = [])).push(fn); }
+  dispatch(type, init) {
+    const event = Object.assign({ type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } }, init || {});
+    (this.listeners[type] || []).forEach((fn) => fn.call(this, event));
     return event;
   }
+}
 
-  focus() {
-    this.ownerDocument.activeElement = this;
-    this.dispatch('focus');
+class DomElement extends DomEventHub {
+  constructor(doc, tagName, id = '', className = '') {
+    super();
+    const classes = new Set(String(className).split(/\s+/).filter(Boolean));
+    Object.assign(this, {
+      ownerDocument: doc, tagName: String(tagName || 'div').toUpperCase(), id,
+      parentNode: null, children: [], dataset: {}, attributes: {}, style: {},
+      hidden: false, disabled: false, isContentEditable: false, value: '', _text: '', _html: '',
+      classList: {
+        toggle: (n, force) => ((force == null ? !classes.has(n) : Boolean(force)) ? (classes.add(n), true) : (classes.delete(n), false)),
+        contains: (n) => classes.has(n)
+      }
+    });
   }
 
+  get innerHTML() { return this._html; }
+  set innerHTML(v) {
+    this._html = String(v == null ? '' : v);
+    this.children = [];
+    this._text = '';
+    parseHtmlInto(this._html, this.ownerDocument, this);
+  }
+
+  get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
+  set textContent(v) { this.children = []; this._text = String(v == null ? '' : v); }
+
+  append(...nodes) {
+    for (const node of nodes) {
+      node.parentNode = this;
+      this.children.push(node);
+      if (node.id) this.ownerDocument.elements[node.id] = node;
+    }
+  }
+
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  getAttribute(name) {
+    if (Object.prototype.hasOwnProperty.call(this.attributes, name)) return this.attributes[name];
+    if (name.startsWith('data-') && Object.prototype.hasOwnProperty.call(this.dataset, toCamel(name.slice(5)))) {
+      return String(this.dataset[toCamel(name.slice(5))]);
+    }
+    return null;
+  }
+
+  contains(node) { for (let c = node; c; c = c.parentNode) if (c === this) return true; return false; }
+  closest(selector) { for (let c = this; c; c = c.parentNode) if (c.tagName && matchesSelector(c, selector)) return c; return null; }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  querySelectorAll(selector) {
+    const out = [];
+    const walk = (n) => n.children.forEach((c) => { if (matchesSelector(c, selector)) out.push(c); walk(c); });
+    walk(this);
+    return out;
+  }
+
+  getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
+  focus() { this.ownerDocument.activeElement = this; this.dispatch('focus'); }
   blur() {
     if (this.ownerDocument.activeElement !== this) return;
     this.ownerDocument.activeElement = this.ownerDocument.body;
     this.dispatch('blur');
   }
-
   select() {}
-
-  setAttribute(name, value) {
-    this.attributes[name] = String(value);
-  }
-
-  contains(element) {
-    return element === this || (this === this.ownerDocument.searchBox && [
-      this.ownerDocument.searchInput,
-      this.ownerDocument.searchClear
-    ].includes(element));
-  }
-
-  closest(selector) {
-    if (selector === '.article-search' && this === this.ownerDocument.searchInput) {
-      return this.ownerDocument.searchBox;
-    }
-    if (selector === '.article-filter' && this.classList.contains('article-filter')) return this;
-    if (selector === 'button' && this.tagName === 'BUTTON') return this;
-    if (selector === 'a.article-card__link' && this.isArticleLink) return this;
-    return null;
-  }
-
-  querySelectorAll(selector) {
-    if (this === this.ownerDocument.filters && selector === '.article-filter') {
-      // 同一份 innerHTML 返回同一组按钮，脚本对按钮的修改才能被断言读到。
-      if (this.filterCache && this.filterCache.html === this.innerHTML) return this.filterCache.buttons;
-      const buttons = [];
-      const pattern = /<button class="article-filter[^\"]*"[^>]*data-filter="([^\"]+)"(?: data-label="([^\"]+)")?/g;
-      let match;
-      while ((match = pattern.exec(this.innerHTML))) {
-        const button = new FakeElement(this.ownerDocument, 'button', '', 'article-filter');
-        button.dataset.filter = match[1];
-        if (match[2]) button.dataset.label = match[2];
-        button.counter = new FakeElement(this.ownerDocument, 'span', '', 'article-filter__count');
-        buttons.push(button);
-      }
-      this.filterCache = { html: this.innerHTML, buttons };
-      return buttons;
-    }
-    return [];
-  }
-
-  querySelector(selector) {
-    if (selector === '.article-filter__count') return this.counter || null;
-    if (this !== this.ownerDocument.paginationPages) return null;
-    const match = selector.match(/^\[data-page="(\d+)"\]$/);
-    if (!match) return null;
-    const button = new FakeElement(this.ownerDocument, 'button', '', 'article-pagination__page');
-    button.dataset.page = match[1];
-    return button;
-  }
 }
 
-class FakeDocument {
-  constructor() {
-    this.listeners = {};
+class DomDocument extends DomEventHub {
+  constructor(referrer = '') {
+    super();
+    this.referrer = referrer;
     this.elements = {};
-    this.body = new FakeElement(this, 'body', 'body', '');
+    this.body = new DomElement(this, 'body', 'body');
     this.activeElement = this.body;
   }
-
-  getElementById(id) {
-    return this.elements[id] || null;
+  createElement(tag, id = '', cls = '') {
+    const el = new DomElement(this, tag, id, cls);
+    if (id) this.elements[id] = el;
+    return el;
   }
-
-  addEventListener(type, handler) {
-    (this.listeners[type] || (this.listeners[type] = [])).push(handler);
-  }
-
-  dispatch(type, init) {
-    const event = Object.assign({
-      type,
-      target: this,
-      defaultPrevented: false,
-      preventDefault() {
-        this.defaultPrevented = true;
-      }
-    }, init || {});
-    (this.listeners[type] || []).forEach((handler) => handler.call(this, event));
-    return event;
-  }
+  getElementById(id) { return this.elements[id] || null; }
+  querySelector(selector) { return this.body.querySelector(selector); }
 }
 
-class MemoryStorage {
-  constructor(source) {
-    this.values = source || new Map();
-  }
+const makeArticles = () => Array.from({ length: 45 }, (_, index) => ({
+  id: String(index + 1),
+  title: '文章 ' + (index + 1),
+  summary: index === 0 ? '首篇记录' : '列表测试内容',
+  category: index < 30 ? '本地记录' : '服务器记录',
+  tags: ['测试'],
+  date: '',
+  href: '/posts/kbase/' + (index + 1) + '.html'
+}));
 
-  getItem(key) {
-    return this.values.has(key) ? this.values.get(key) : null;
-  }
-
-  setItem(key, value) {
-    this.values.set(key, String(value));
-  }
-}
-
-function makeArticles() {
-  return Array.from({ length: 45 }, (_, index) => ({
-    id: String(index + 1),
-    title: '文章 ' + (index + 1),
-    summary: index === 0 ? '首篇记录' : '列表测试内容',
-    category: index < 30 ? '本地记录' : '服务器记录',
-    tags: ['测试'],
-    date: '',
-    href: '/posts/kbase/' + (index + 1) + '.html'
-  }));
-}
-
-function createHarness(options) {
-  const document = new FakeDocument();
-  const ids = {
+function createHarness(options = {}) {
+  const doc = new DomDocument();
+  const specs = {
     grid: ['div', 'articleGrid', 'article-grid'],
     filters: ['div', 'articleFilters', 'article-filters'],
     count: ['span', 'articleCount', ''],
+    searchBox: ['label', 'articleSearchBox', 'article-search'],
     searchInput: ['input', 'articleSearch', ''],
     searchClear: ['button', 'articleSearchClear', 'article-search__clear'],
     pagination: ['div', 'articlePagination', 'article-pagination'],
@@ -204,81 +168,54 @@ function createHarness(options) {
     pages: ['nav', 'articlePaginationPages', 'article-pagination__pages'],
     next: ['button', 'articlePaginationNext', 'article-pagination__nav']
   };
+  const els = Object.fromEntries(Object.entries(specs).map(([k, [t, id, cls]]) => [k, doc.createElement(t, id, cls)]));
+  els.searchBox.append(els.searchInput, els.searchClear);
+  els.pagination.hidden = true;
+  els.prev.dataset.paginationAction = 'prev';
+  els.next.dataset.paginationAction = 'next';
+  els.pagination.append(els.summary, els.prev, els.pages, els.next);
+  doc.body.append(els.filters, els.count, els.searchBox, els.grid, els.pagination);
+  Object.assign(doc, els);
 
-  Object.entries(ids).forEach(([name, [tag, id, className]]) => {
-    document.elements[id] = new FakeElement(document, tag, id, className);
-    document[name] = document.elements[id];
-  });
-  document.searchBox = new FakeElement(document, 'label', 'articleSearchBox', 'article-search');
-  document.searchInput = document.searchInput;
-  document.searchClear = document.searchClear;
-  document.paginationPages = document.pages;
-  document.pagination.hidden = true;
-  document.prev.dataset.paginationAction = 'prev';
-  document.next.dataset.paginationAction = 'next';
-
-  const location = {
-    pathname: '/blog/',
-    search: options.search || '',
-    hash: ''
-  };
-  const history = {
-    replaceState(_state, _title, value) {
-      const next = new URL(value, 'https://blog.test');
-      location.pathname = next.pathname;
-      location.search = next.search;
-      location.hash = next.hash;
-    }
-  };
-  const storage = options.storage || new MemoryStorage();
-  const window = {
-    document,
+  const location = { pathname: '/blog/', search: options.search || '', hash: '' };
+  const windowHub = new DomEventHub();
+  const map = new Map();
+  const storage = options.storage || { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)) };
+  const win = {
+    document: doc,
     location,
-    history,
+    history: {
+      replaceState(_s, _t, value) {
+        const next = new URL(value, 'https://blog.test');
+        Object.assign(location, { pathname: next.pathname, search: next.search, hash: next.hash });
+      }
+    },
     sessionStorage: storage,
     URLSearchParams,
-    fetch() {
-      if (options.fetchError) return Promise.reject(new Error('索引读取失败'));
-      return Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({ articles: options.articles || makeArticles(), categories: options.categories })
-      });
-    },
+    fetch: () => options.fetchError
+      ? Promise.reject(new Error('索引读取失败'))
+      : Promise.resolve({ ok: true, json: () => Promise.resolve({ articles: options.articles || makeArticles(), categories: options.categories }) }),
     matchMedia: () => ({ matches: false }),
-    setTimeout(callback) {
-      callback();
-      return 0;
-    },
-    addEventListener(type, handler) {
-      (this.listeners || (this.listeners = {}))[type] = handler;
-    }
+    setTimeout: (cb) => (cb(), 0),
+    addEventListener: windowHub.addEventListener.bind(windowHub),
+    dispatch: windowHub.dispatch.bind(windowHub)
   };
-  if (options.noUrlSearchParams) delete window.URLSearchParams;
+  if (options.noUrlSearchParams) delete win.URLSearchParams;
   if (options.storageGetterThrows) {
-    Object.defineProperty(window, 'sessionStorage', {
-      configurable: true,
-      get() {
-        throw new Error('sessionStorage is unavailable');
-      }
-    });
+    Object.defineProperty(win, 'sessionStorage', { configurable: true, get() { throw new Error('sessionStorage is unavailable'); } });
   }
-  document.searchInput.closest = (selector) => selector === '.article-search' ? document.searchBox : null;
-  document.searchInput.ownerDocument = document;
-  document.searchClear.ownerDocument = document;
-  document.paginationPages = document.pages;
 
-  const context = vm.createContext({ window, Promise, URL, URLSearchParams });
-  vm.runInContext(articleScript, context, { filename: 'assets/js/articles.js' });
-  return { document, window, location, storage };
+  vm.runInContext(articleScript, vm.createContext({ window: win, Promise, URL, URLSearchParams }), { filename: 'assets/js/articles.js' });
+  return { document: doc, window: win, location, storage };
 }
 
-async function flush() {
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
-}
+const flush = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
 
 function testPurePaginationAndSearch() {
+  const window = {};
+  vm.runInContext(articleScript, vm.createContext({ window, Promise, URL, URLSearchParams }), { filename: 'assets/js/articles.js' });
+  const paginationApi = window.ArticleList;
+
   assert.strictEqual(paginationApi.PAGE_SIZE, 12);
   assert.strictEqual(paginationApi.getPageCount(0), 0);
   assert.strictEqual(paginationApi.getPageCount(45), 4);
@@ -336,6 +273,7 @@ async function testBrowserPaginationAndSearch() {
   assert.ok(!harness.document.grid.innerHTML.includes('文章 12'));
 
   const page3 = harness.document.pages.querySelector('[data-page="3"]');
+  assert.ok(page3, '页码 3 按钮应实际渲染在分页栏中');
   harness.document.pagination.dispatch('click', { target: page3 });
   assert.strictEqual(harness.document.summary.textContent, '共 45 篇 · 第 3 / 4 页 · 显示 25-36 篇');
 
@@ -354,7 +292,6 @@ async function testBrowserPaginationAndSearch() {
   assert.strictEqual(harness.document.summary.textContent, '共 15 篇 · 第 1 / 2 页 · 显示 1-12 篇');
 
   harness.document.searchInput.blur();
-  harness.document.searchInput.dispatch('blur');
   harness.document.filters.dispatch('click', { target: serverFilter });
   harness.document.searchBox.dispatch('pointerleave', { pointerType: 'mouse' });
   await flush();
@@ -395,15 +332,16 @@ async function testBrowserPaginationAndSearch() {
 }
 
 async function testStateRestoreAndEmptyResult() {
-  const storage = new MemoryStorage();
+  const map = new Map();
+  const storage = { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)) };
   const first = createHarness({ articles: makeArticles(), storage });
   await flush();
   first.document.pagination.dispatch('click', { target: first.document.next });
   first.document.searchInput.value = '文章';
   first.document.searchInput.dispatch('input');
   first.document.pagination.dispatch('click', { target: first.document.next });
-  const articleLink = new FakeElement(first.document, 'a', '', 'article-card__link');
-  articleLink.isArticleLink = true;
+  const articleLink = first.document.grid.querySelector('a.article-card__link');
+  assert.ok(articleLink, '列表应渲染可点击的文章链接');
   first.document.grid.dispatch('click', { target: articleLink });
 
   const restored = createHarness({ articles: makeArticles(), storage });
@@ -418,6 +356,11 @@ async function testStateRestoreAndEmptyResult() {
   await flush();
   assert.strictEqual(fromUrl.document.summary.textContent, '共 45 篇 · 第 3 / 4 页 · 显示 25-36 篇');
   assert.ok(!fromUrl.location.search.includes('size='), '旧链接的每页数量参数应从地址栏清掉');
+
+  fromUrl.location.search = '?category=%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%AE%B0%E5%BD%95&page=2';
+  fromUrl.window.dispatch('popstate');
+  assert.strictEqual(fromUrl.document.summary.textContent, '共 15 篇 · 第 2 / 2 页 · 显示 13-15 篇', '浏览器历史回退应恢复分类与页码');
+  assert.strictEqual(fromUrl.document.searchInput.value, '');
 
   const empty = createHarness({
     articles: makeArticles(),
@@ -444,33 +387,18 @@ async function testSessionStorageGetterFailure() {
   const disabled = createHarness({ articles: makeArticles(), storageGetterThrows: true });
   await flush();
   assert.strictEqual(disabled.document.summary.textContent, '共 45 篇 · 第 1 / 4 页 · 显示 1-12 篇');
-  const articleLink = new FakeElement(disabled.document, 'a', '', 'article-card__link');
-  articleLink.isArticleLink = true;
+  const articleLink = disabled.document.grid.querySelector('a.article-card__link');
   assert.doesNotThrow(() => disabled.document.grid.dispatch('click', { target: articleLink }));
 }
 
 function getPostBackHref(referrer) {
-  const back = {
-    href: '/blog/',
-    setAttribute(name, value) {
-      if (name === 'href') this.href = value;
-    }
-  };
-  const document = {
-    referrer,
-    querySelector(selector) {
-      if (selector === '.post-back') return back;
-      if (selector === '.post-content') return null;
-      return null;
-    }
-  };
-  const window = {
-    URL,
-    location: { href: 'https://blog.test/posts/kbase/example.html' }
-  };
-  const context = vm.createContext({ window, document, URL });
-  vm.runInContext(postScript, context, { filename: 'assets/js/post.js' });
-  return back.href;
+  const doc = new DomDocument(referrer);
+  const back = doc.createElement('a', '', 'post-back');
+  back.setAttribute('href', '/blog/');
+  doc.body.append(back);
+  const win = { URL, location: { href: 'https://blog.test/posts/kbase/example.html' } };
+  vm.runInContext(postScript, vm.createContext({ window: win, document: doc, URL }), { filename: 'assets/js/post.js' });
+  return back.getAttribute('href');
 }
 
 function testPostBackReferrer() {
@@ -491,7 +419,7 @@ async function testFilterOrderFollowsIndex() {
   await flush();
   const buttons = harness.document.filters.querySelectorAll('.article-filter');
   assert.deepStrictEqual(buttons.map((button) => button.dataset.filter), ['all', '本机', '服务器', '工作站'], '筛选按钮应按索引给出的分类顺序排列');
-  const countOf = (filter) => buttons.find((button) => button.dataset.filter === filter).counter.textContent;
+  const countOf = (filter) => buttons.find((button) => button.dataset.filter === filter).querySelector('.article-filter__count').textContent;
   assert.deepStrictEqual(['all', '本机', '服务器', '工作站'].map(countOf), ['4', '2', '1', '1'], '筛选按钮应显示各分类篇数');
 
   const dated = articles.map((item, index) => Object.assign({}, item, { date: index === 0 ? '2026-03-01' : '2025-05-01' }));
@@ -500,15 +428,15 @@ async function testFilterOrderFollowsIndex() {
   await flush();
   const narrowedButtons = narrowed.document.filters.querySelectorAll('.article-filter');
   const station = narrowedButtons.find((button) => button.dataset.filter === '工作站');
-  assert.strictEqual(narrowedButtons[0].counter.textContent, '3', '篇数应随年份或搜索收窄而变化');
-  assert.strictEqual(station.counter.textContent, '0');
+  assert.strictEqual(narrowedButtons[0].querySelector('.article-filter__count').textContent, '3', '篇数应随年份或搜索收窄而变化');
+  assert.strictEqual(station.querySelector('.article-filter__count').textContent, '0');
   assert.ok(station.classList.contains('is-empty'), '收窄后没有文章的分类应标记为空');
   assert.strictEqual(station.attributes['aria-label'], '工作站，0 篇');
 
   const yearly = createHarness({ articles: dated, categories: ['本机', '服务器', '工作站'], search: '?year=2025' });
   await flush();
   const yearButtons = yearly.document.filters.querySelectorAll('.article-filter');
-  assert.strictEqual(yearButtons[0].counter.textContent, '3', '篇数应随年份变化');
+  assert.strictEqual(yearButtons[0].querySelector('.article-filter__count').textContent, '3', '篇数应随年份变化');
   assert.strictEqual(yearly.document.summary.textContent, '共 3 篇 · 第 1 / 1 页 · 显示 1-3 篇', 'URL 中的年份应筛选列表');
   const yearlyStation = yearButtons.find((button) => button.dataset.filter === '工作站');
   yearly.document.filters.dispatch('click', { target: yearlyStation });

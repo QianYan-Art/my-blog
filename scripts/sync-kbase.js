@@ -131,13 +131,13 @@ function titleFromMarkdown(markdown, fallback) {
   return stripFrontMatter(markdown).match(/^#\s+(.+)$/m)?.[1]?.trim() || fallback;
 }
 
-function basenameTitleFromPath(filePath) {
-  return cleanDisplayTitle(path.basename(String(filePath || ""), path.extname(String(filePath || ""))));
+function basenameWithoutExt(filePath, pathImpl = path) {
+  const value = String(filePath || "");
+  return pathImpl.basename(value, pathImpl.extname(value));
 }
 
-function posixBasenameTitleFromPath(filePath) {
-  const value = String(filePath || "");
-  return cleanDisplayTitle(path.posix.basename(value, path.posix.extname(value)));
+function basenameTitleFromPath(filePath, pathImpl = path) {
+  return cleanDisplayTitle(basenameWithoutExt(filePath, pathImpl));
 }
 
 function cleanDisplayTitle(value) {
@@ -526,9 +526,9 @@ function renderPost(article, markdown) {
       svg: { fontCache: "global" }
     };
   </script>
-  <script defer src="/assets/vendor/mathjax/tex-svg.js?v=20261214j"></script>` : "";
+  <script defer src="/assets/vendor/mathjax/tex-svg.js?v=20261214k"></script>` : "";
   const highlightAsset = content.includes("<pre><code")
-    ? `<script src="/assets/vendor/highlight/highlight.min.js?v=20261214j"></script>`
+    ? `<script src="/assets/vendor/highlight/highlight.min.js?v=20261214k"></script>`
     : "";
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -540,22 +540,32 @@ function renderPost(article, markdown) {
   <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg?v=20260526a">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png?v=20260526a">
   <link rel="shortcut icon" href="/assets/img/favicon-32.png?v=20260526a">
-  <link rel="stylesheet" href="/assets/css/fonts.css?v=20261214j">
-  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261214j">
-  <link rel="stylesheet" href="/assets/css/base.css?v=20261214j">
-  <link rel="stylesheet" href="/assets/css/layout.css?v=20261214j">
-  <link rel="stylesheet" href="/assets/css/components.css?v=20261214j">
-  <link rel="stylesheet" href="/assets/css/motion.css?v=20261214j">
+  <link rel="stylesheet" href="/assets/css/fonts.css?v=20261214k">
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261214k">
+  <link rel="stylesheet" href="/assets/css/base.css?v=20261214k">
+  <link rel="stylesheet" href="/assets/css/layout.css?v=20261214k">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261214k">
+  <link rel="stylesheet" href="/assets/css/articles.css?v=20261214k">
+  <link rel="stylesheet" href="/assets/css/post.css?v=20261214k">
+  <link rel="stylesheet" href="/assets/css/motion.css?v=20261214k">
   ${mathAssets}
 </head>
 <body class="page page--articles">
   <div class="binding"></div>
   <header class="site-nav">
-    <a class="site-nav__brand" href="/"><span class="site-nav__mark" aria-hidden="true"></span><span class="site-nav__title">千颜</span></a>
+    <a class="site-nav__brand" href="/">
+      <span class="site-nav__mark" aria-hidden="true"></span>
+      <span class="site-nav__title">千颜</span>
+    </a>
     <span class="site-nav__meta">QianYan · KBase · Note</span>
-    <nav class="site-nav__links"><a href="/blog/">文章</a><a href="/projects/">项目</a><a href="/about/">关于</a></nav>
+    <nav class="site-nav__links">
+      <a href="/blog/">文章</a>
+      <a href="/projects/">项目</a>
+      <a href="/about/">关于</a>
+    </nav>
     <a class="site-nav__github" href="https://github.com/QianYan-Art" target="_blank" rel="noopener" aria-label="GitHub">
-      <span class="site-nav__github-label" data-full="GitHub" data-short="GH">GitHub</span><svg class="site-nav__github-arrow" width="10" height="9" viewBox="0 0 10 9" fill="none" aria-hidden="true"><path d="M0.5 4.5H8M5 1.5L8 4.5L5 7.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="site-nav__github-label">GitHub</span>
+      <svg class="site-nav__github-arrow" width="10" height="9" viewBox="0 0 10 9" fill="none" aria-hidden="true"><path d="M0.5 4.5H8M5 1.5L8 4.5L5 7.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
     <a class="site-nav__github-mobile" href="https://github.com/QianYan-Art" target="_blank" rel="noopener" aria-label="GitHub">
       <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
@@ -585,9 +595,9 @@ function renderPost(article, markdown) {
       </div>
     </div>
   </footer>
-  <script src="/assets/js/home.js?v=20261214j"></script>
+  <script src="/assets/js/home.js?v=20261214k"></script>
   ${highlightAsset}
-  <script src="/assets/js/post.js?v=20261214j"></script>
+  <script src="/assets/js/post.js?v=20261214k"></script>
 </body>
 </html>`;
 }
@@ -616,6 +626,50 @@ function readLocalConfig(filePath) {
   }
 }
 
+/**
+ * 统一构建单篇文章元数据并生成静态 HTML 页面，保留来源各自的读取、路径分隔符与日期回退策略。
+ */
+async function buildAndWriteArticle({
+  relativePath,
+  sourcePath,
+  markdown,
+  config,
+  used,
+  outputDir,
+  pathImpl = path,
+  titleFallback,
+  resolveFallbackDate
+}) {
+  const section = kbaseSection(relativePath);
+  const frontMatter = parseFrontMatter(markdown);
+  const meta = { ...frontMatter, ...config };
+  const baseSlug = meta.slug ? slugify(meta.slug) : automaticSlug(relativePath);
+  const slug = uniqueSlug(baseSlug, used, relativePath);
+  const preferredDate = dateHintFromPath(relativePath) || meta.date || meta.created || "";
+  const date = preferredDate || (resolveFallbackDate ? await resolveFallbackDate() : "") || "";
+  const wordCount = countWords(markdown);
+  const sectionTags = section.tags || [];
+  const metaTags = Array.isArray(meta.tags) ? meta.tags : [];
+  const fallbackTitle = typeof titleFallback === "function" ? titleFallback(slug) : (titleFallback || slug);
+  const article = {
+    id: slug,
+    title: basenameTitleFromPath(relativePath, pathImpl) || cleanDisplayTitle(meta.title || titleFromMarkdown(markdown, fallbackTitle)),
+    summary: meta.summary || meta.description || plainSummary(markdown),
+    date,
+    category: meta.category || section.category,
+    tags: Array.from(new Set([...sectionTags, ...metaTags])),
+    href: `/posts/kbase/${slug}.html`,
+    readingTime: meta.readingTime || readingTimeFor(wordCount),
+    wordCount,
+    featured: Boolean(meta.featured),
+    sourceType: section.sourceType,
+    section: section.section,
+    sourcePath
+  };
+  fs.writeFileSync(path.join(outputDir, `${slug}.html`), renderPost(article, markdown), "utf8");
+  return article;
+}
+
 async function syncLocal(outputDir) {
   if (!fs.existsSync(LOCAL_PATH)) {
     throw new Error(`本地知识库不存在：${LOCAL_PATH}`);
@@ -627,36 +681,24 @@ async function syncLocal(outputDir) {
 
   const used = new Map();
   const files = walkMarkdownFiles(publicPath);
-  const articles = files.map((filePath) => {
+  const articles = [];
+  for (const filePath of files) {
     const markdown = fs.readFileSync(filePath, "utf8");
     const stats = fs.statSync(filePath);
     const relativePath = path.relative(publicPath, filePath);
-    const section = kbaseSection(relativePath);
     const config = readLocalConfig(filePath);
-    const frontMatter = parseFrontMatter(markdown);
-    const meta = { ...frontMatter, ...config };
-    const baseSlug = meta.slug ? slugify(meta.slug) : automaticSlug(relativePath);
-    const slug = uniqueSlug(baseSlug, used, relativePath);
-    const sectionTags = section.tags || [];
-    const metaTags = Array.isArray(meta.tags) ? meta.tags : [];
-    const article = {
-      id: slug,
-      title: basenameTitleFromPath(relativePath) || cleanDisplayTitle(meta.title || titleFromMarkdown(markdown, path.basename(filePath, path.extname(filePath)))),
-      summary: meta.summary || meta.description || plainSummary(markdown),
-      date: dateHintFromPath(relativePath) || meta.date || meta.created || readLocalGitDate(filePath) || dateFromPath(relativePath, stats),
-      category: meta.category || section.category,
-      tags: Array.from(new Set([...sectionTags, ...metaTags])),
-      href: `/posts/kbase/${slug}.html`,
-      readingTime: meta.readingTime || readingTimeFor(countWords(markdown)),
-      wordCount: countWords(markdown),
-      featured: Boolean(meta.featured),
-      sourceType: section.sourceType,
-      section: section.section,
-      sourcePath: relativePath.replace(/\\/g, "/")
-    };
-    fs.writeFileSync(path.join(outputDir, `${slug}.html`), renderPost(article, markdown), "utf8");
-    return article;
-  });
+    articles.push(await buildAndWriteArticle({
+      relativePath,
+      sourcePath: relativePath.replace(/\\/g, "/"),
+      markdown,
+      config,
+      used,
+      outputDir,
+      pathImpl: path,
+      titleFallback: basenameWithoutExt(filePath, path),
+      resolveFallbackDate: () => readLocalGitDate(filePath) || dateFromPath(relativePath, stats)
+    }));
+  }
 
   articles.sort(compareByDateDesc);
   return articles;
@@ -677,10 +719,8 @@ async function syncGithub(outputDir) {
   for (const mdFile of markdownFiles) {
     const dir = path.posix.dirname(mdFile.path);
     const relativePath = mdFile.path.slice(publicPrefix.length);
-    const section = kbaseSection(relativePath);
     const configFile = configs.get(dir);
     const markdown = await getBlobText(mdFile.sha);
-    const frontMatter = parseFrontMatter(markdown);
     let config = {};
     if (configFile) {
       try {
@@ -690,30 +730,16 @@ async function syncGithub(outputDir) {
         config = {};
       }
     }
-    const meta = { ...frontMatter, ...config };
-    const baseSlug = meta.slug ? slugify(meta.slug) : automaticSlug(relativePath);
-    const slug = uniqueSlug(baseSlug, used, relativePath);
-    const preferredDate = dateHintFromPath(relativePath) || meta.date || meta.created || "";
-    const commitDate = preferredDate ? "" : await readGithubCommitDate(mdFile.path);
-    const sectionTags = section.tags || [];
-    const metaTags = Array.isArray(meta.tags) ? meta.tags : [];
-    const article = {
-      id: slug,
-      title: posixBasenameTitleFromPath(relativePath) || cleanDisplayTitle(meta.title || titleFromMarkdown(markdown, slug)),
-      summary: meta.summary || meta.description || plainSummary(markdown),
-      date: preferredDate || commitDate || "",
-      category: meta.category || section.category,
-      tags: Array.from(new Set([...sectionTags, ...metaTags])),
-      href: `/posts/kbase/${slug}.html`,
-      readingTime: meta.readingTime || readingTimeFor(countWords(markdown)),
-      wordCount: countWords(markdown),
-      featured: Boolean(meta.featured),
-      sourceType: section.sourceType,
-      section: section.section,
-      sourcePath: relativePath
-    };
-    fs.writeFileSync(path.join(outputDir, `${slug}.html`), renderPost(article, markdown), "utf8");
-    articles.push(article);
+    articles.push(await buildAndWriteArticle({
+      relativePath,
+      sourcePath: relativePath,
+      markdown,
+      config,
+      used,
+      outputDir,
+      pathImpl: path.posix,
+      resolveFallbackDate: () => readGithubCommitDate(mdFile.path)
+    }));
   }
 
   articles.sort(compareByDateDesc);
@@ -732,38 +758,130 @@ function carryPlaceholder(fromDir, toDir) {
   }
 }
 
+// 为每次同步创建独立临时目录：不提前清空共享 TEMP_ROOT，避免干扰并发任务或失败留存副本；
+// 使用 mkdirSync（而非默认 0700 的 mkdtempSync）以遵循 umask 002 与父目录 setgid 权限模型。
+function createRunTempDir(tempRoot) {
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    fs.mkdirSync(tempRoot, { recursive: true });
+    const suffix = `${process.pid}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
+    const candidate = path.join(tempRoot, `run-${suffix}`);
+    try {
+      fs.mkdirSync(candidate);
+      return candidate;
+    } catch (error) {
+      if (error && (error.code === "EEXIST" || error.code === "ENOENT")) {
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error(`无法在 ${tempRoot} 创建唯一的临时工作目录`);
+}
+
+// 只串行化最终替换。不能按锁的年龄抢占，持锁者可能还在写磁盘。
+async function acquireCommitLock() {
+  const lock = path.join(TEMP_ROOT, ".commit.lock");
+  const deadline = Date.now() + 10000;
+  for (;;) {
+    try {
+      fs.mkdirSync(lock);
+      return lock;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      if (Date.now() >= deadline) {
+        throw new Error(`同步锁等待超时。请先核对在运行的同步任务与备份，再处理残留锁：${lock}`);
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  }
+}
+
+function removeEmpty(dir) {
+  try {
+    fs.rmdirSync(dir);
+  } catch (error) {
+    if (!["ENOENT", "ENOTEMPTY", "EEXIST"].includes(error.code)) {
+      console.warn(`无法清理 ${dir}：${error.message}`);
+    }
+  }
+}
+
+// 每次移动成功后才记录逆操作。恢复失败时保留整个工作目录供人工恢复。
+async function commitSyncOutputs(runDir, nextPostsDir, nextOutput) {
+  const lock = await acquireCommitLock();
+  let release = true;
+  const undo = [];
+  function move(from, to) {
+    fs.renameSync(from, to);
+    undo.push(() => fs.renameSync(to, from));
+  }
+  try {
+    fs.mkdirSync(path.dirname(POSTS_DIR), { recursive: true });
+    fs.mkdirSync(path.dirname(OUTPUT), { recursive: true });
+    carryPlaceholder(POSTS_DIR, nextPostsDir);
+    if (fs.existsSync(POSTS_DIR)) move(POSTS_DIR, path.join(runDir, "backup-posts"));
+    move(nextPostsDir, POSTS_DIR);
+    if (fs.existsSync(OUTPUT)) move(OUTPUT, path.join(runDir, "backup-articles.json"));
+    move(nextOutput, OUTPUT);
+  } catch (error) {
+    const failures = [];
+    for (const restore of undo.reverse()) {
+      try { restore(); } catch (failure) { failures.push(failure.message); }
+    }
+    if (failures.length) {
+      const failure = new Error(`${error.message}，回滚未完成：${failures.join("；")}。请检查 ${runDir} 和锁 ${lock}`);
+      release = false;
+      failure.preserveBackup = true;
+      throw failure;
+    }
+    throw error;
+  } finally {
+    if (release) removeEmpty(lock);
+  }
+}
+
 async function main() {
-  fs.mkdirSync(path.dirname(OUTPUT), { recursive: true });
-  fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
-  fs.mkdirSync(TEMP_ROOT, { recursive: true });
-  const nextPostsDir = path.join(TEMP_ROOT, "posts");
-  const nextOutput = path.join(TEMP_ROOT, "articles.json");
-  fs.mkdirSync(nextPostsDir, { recursive: true });
+  const runDir = createRunTempDir(TEMP_ROOT);
+  const nextPostsDir = path.join(runDir, "posts");
+  const nextOutput = path.join(runDir, "articles.json");
 
-  const articles = SOURCE_MODE === "github" ? await syncGithub(nextPostsDir) : await syncLocal(nextPostsDir);
+  let articles;
+  let groups;
+  let preserveBackup = false;
+  try {
+    fs.mkdirSync(nextPostsDir, { recursive: true });
+    articles = SOURCE_MODE === "github" ? await syncGithub(nextPostsDir) : await syncLocal(nextPostsDir);
 
-  const groups = articles.reduce((result, article) => {
-    const key = article.sourceType || "public";
-    result[key] = (result[key] || 0) + 1;
-    return result;
-  }, {});
+    groups = articles.reduce((result, article) => {
+      const key = article.sourceType || "public";
+      result[key] = (result[key] || 0) + 1;
+      return result;
+    }, {});
 
-  fs.writeFileSync(nextOutput, JSON.stringify({
-    updatedAt: new Date().toISOString(),
-    source: SOURCE_MODE === "github" ? `${OWNER}/${REPO}` : LOCAL_PATH,
-    publicDir: PUBLIC_DIR,
-    groups,
-    categories: categoryOrder(articles),
-    articles
-  }, null, 2), "utf8");
+    fs.writeFileSync(nextOutput, JSON.stringify({
+      updatedAt: new Date().toISOString(),
+      source: SOURCE_MODE === "github" ? `${OWNER}/${REPO}` : LOCAL_PATH,
+      publicDir: PUBLIC_DIR,
+      groups,
+      categories: categoryOrder(articles),
+      articles
+    }, null, 2), "utf8");
 
-  carryPlaceholder(POSTS_DIR, nextPostsDir);
-  fs.rmSync(POSTS_DIR, { recursive: true, force: true });
-  fs.mkdirSync(path.dirname(POSTS_DIR), { recursive: true });
-  fs.renameSync(nextPostsDir, POSTS_DIR);
-  fs.rmSync(OUTPUT, { force: true });
-  fs.renameSync(nextOutput, OUTPUT);
-  fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
+    await commitSyncOutputs(runDir, nextPostsDir, nextOutput);
+  } catch (error) {
+    preserveBackup = Boolean(error.preserveBackup);
+    throw error;
+  } finally {
+    if (!preserveBackup) {
+      try {
+        fs.rmSync(runDir, { recursive: true, force: true });
+      } catch (error) {
+        console.warn(`临时目录清理失败 ${runDir}：${error.message}`);
+      }
+      removeEmpty(TEMP_ROOT);
+      removeEmpty(path.dirname(TEMP_ROOT));
+    }
+  }
 
   const groupSummary = Object.entries(groups).map(([key, value]) => `${key} ${value}`).join("，");
   console.log(`已从 ${SOURCE_MODE}/${PUBLIC_DIR} 同步 ${articles.length} 篇文章（${groupSummary}）到 ${path.relative(ROOT, OUTPUT)}。`);

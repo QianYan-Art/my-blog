@@ -1,0 +1,376 @@
+/* ========================================
+   projects.css — 项目页与 404 页
+   ======================================== */
+
+html:has(.page--projects) {
+  scroll-behavior: smooth;
+}
+
+.project-hero__title {
+  max-width: none;
+}
+
+.project-hero .articles-lede {
+  text-wrap: pretty;
+}
+
+.work-index__list {
+  list-style: none;
+  margin-top: var(--space-4);
+  padding: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.work-index__list li + li {
+  border-top: 1px solid var(--line-soft);
+}
+
+.work-index__list a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 7px 0;
+  color: var(--ink);
+  transition: color 0.25s var(--ease-ink), padding 0.3s var(--ease-ink);
+}
+
+.work-index__list a span {
+  font-family: var(--font-display);
+  font-size: clamp(15px, 1.1vw, 17px);
+  overflow-wrap: anywhere;
+}
+
+.work-index__list em {
+  flex-shrink: 0;
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  letter-spacing: 0.12em;
+  color: var(--mist);
+  text-transform: uppercase;
+}
+
+:where(.can-hover) .work-index__list a:hover {
+  color: var(--verm);
+}
+
+.work-grid {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 24px);
+  margin-top: var(--space-5);
+}
+
+@media (width > 1100px) {
+  .work-grid { column-gap: var(--hero-gap); }
+}
+
+.work-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(22px, 2.4vw, 34px);
+  border-top: 1px solid var(--line-strong);
+  background: rgba(var(--paper-rgb), 0.13);
+  overflow: hidden;
+  scroll-margin-top: 24px;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: reveal-rise 520ms var(--ease-ink) forwards;
+  animation-delay: calc(var(--t-status) + 80ms * var(--card-index, 0));
+}
+
+/* 与文章卡同一套指针墨晕与角标 */
+.work-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at var(--mx, 30%) var(--my, 70%), rgba(var(--glow-rgb), 0.36), transparent 35%),
+    radial-gradient(circle at var(--mx, 30%) var(--my, 70%), rgba(var(--verm-rgb), 0.13), transparent 58%),
+    linear-gradient(90deg, rgba(var(--verm-rgb), 0.08), transparent 44%);
+  opacity: 0;
+  transform: translateX(-8px);
+  mix-blend-mode: soft-light;
+  transition: opacity 0.35s var(--ease-ink), transform 0.35s var(--ease-ink);
+  pointer-events: none;
+}
+
+.work-card::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 14px;
+  height: 14px;
+  border-right: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  transition: width 0.3s var(--ease-ink), height 0.3s var(--ease-ink), border-color 0.3s var(--ease-ink);
+  pointer-events: none;
+}
+
+:where(.can-hover) .work-card:hover::before,
+.work-card:has(:focus-visible)::before {
+  opacity: 0.95;
+  transform: translateX(0);
+}
+
+:where(.can-hover) .work-card:hover::after,
+.work-card:has(:focus-visible)::after {
+  width: 24px;
+  height: 24px;
+  border-color: rgba(var(--verm-rgb), 0.6);
+}
+
+/* 从索引跳转过来时，目标卡片顶线染朱并短暂泛光 */
+.work-card:target {
+  animation:
+    reveal-rise 520ms var(--ease-ink) forwards,
+    work-target 1.8s var(--ease-ink) both;
+}
+
+@keyframes work-target {
+  0%, 35% { border-top-color: var(--verm); box-shadow: 0 18px 50px rgba(var(--verm-rgb), 0.12); }
+  100%    { box-shadow: 0 0 0 transparent; }
+}
+
+.work-card__topline,
+.work-card__tagline,
+.work-card__desc,
+.work-flow,
+.work-card__foot {
+  position: relative;
+  z-index: 1;
+  pointer-events: none; /* 点击穿透到铺满卡片的标题链接 */
+}
+
+.work-card__extra {
+  pointer-events: auto;
+}
+
+.work-card__topline {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  letter-spacing: 0.13em;
+  color: var(--mist);
+  text-transform: uppercase;
+}
+
+.work-card__title {
+  margin-top: var(--space-4);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(22px, 2vw, 34px);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.work-card__link {
+  display: inline-block;
+  color: var(--ink);
+  transition: color 0.25s var(--ease-ink), transform 0.35s var(--ease-ink);
+}
+
+/* 整张卡片可点击：标题链接的伪元素铺满卡片，附加链接叠在其上 */
+.work-card__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+:where(.can-hover) .work-card:hover .work-card__link {
+  color: var(--verm);
+}
+
+.work-card__tagline {
+  margin-top: var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-lede);
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.work-card__desc {
+  margin-top: var(--space-3);
+  max-width: 40em;
+  color: var(--lead);
+  line-height: 1.85;
+  text-wrap: pretty; /* 避免末行只剩一两个字 */
+}
+
+/* 处理链路：悬停时朱砂沿链路逐格点亮 */
+.work-flow {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 8px;
+  margin-top: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  letter-spacing: 0.06em;
+  color: var(--lead);
+}
+
+.work-flow li {
+  --flow-delay: 0ms;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  transition: color 0.3s var(--ease-ink) var(--flow-delay);
+}
+
+.work-flow li:nth-child(2) { --flow-delay: 70ms; }
+.work-flow li:nth-child(3) { --flow-delay: 140ms; }
+.work-flow li:nth-child(4) { --flow-delay: 210ms; }
+.work-flow li:nth-child(5) { --flow-delay: 280ms; }
+
+.work-flow li + li::before {
+  content: "";
+  width: clamp(10px, 1.2vw, 18px);
+  height: 1px;
+  margin-inline: 6px;
+  background: var(--hair);
+  transition: background 0.3s var(--ease-ink) var(--flow-delay);
+}
+
+:where(.can-hover) .work-card:hover .work-flow li {
+  color: var(--verm-deep);
+}
+
+:where(.can-hover) .work-card:hover .work-flow li + li::before {
+  background: var(--verm);
+}
+
+.work-card__foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-5);
+}
+
+.work-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  letter-spacing: 0.12em;
+  color: var(--mist);
+  text-transform: uppercase;
+}
+
+.work-card__tags span + span {
+  position: relative;
+}
+
+.work-card__tags span + span::before {
+  content: "/";
+  position: absolute;
+  left: -13px;
+  color: var(--hair);
+}
+
+.work-card__read,
+.work-card__extra {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-style: italic;
+  color: var(--lead);
+}
+
+.work-card__read {
+  transition: color 0.25s var(--ease-ink), transform 0.25s var(--ease-ink);
+}
+
+.work-card__extra {
+  position: relative;
+  z-index: 2;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0 1px;
+  background-position: left bottom;
+  background-repeat: no-repeat;
+  transition: color 0.25s var(--ease-ink), background-size 0.3s var(--ease-ink);
+}
+
+:where(.can-hover) .work-card:hover .work-card__read {
+  color: var(--ink);
+  transform: translateX(4px);
+}
+
+:where(.can-hover) .work-card__extra:hover {
+  color: var(--verm);
+  background-size: 100% 1px;
+}
+
+/* ---- 404 页 — 与项目页同构：左标题与返回按钮，右编号行与站内入口 ---- */
+
+.notfound-hero .articles-title {
+  max-width: none;
+}
+
+/* 右栏对齐由 articles.css 按断点控制，404 页只调整间距。 */
+.notfound-hero .articles-hero__side {
+  gap: clamp(24px, 5vh, 72px);
+}
+
+.notfound-hero .hero-actions {
+  margin-top: clamp(28px, 4vh, 48px);
+}
+
+/* 1100px 以下保持顶端对齐；1100px 以上沿用 .articles-hero 的双栏等高对齐 */
+@media (max-width: 1100px) {
+  .project-hero,
+  .notfound-hero {
+    align-items: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-card {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .notfound-hero .articles-hero__side {
+    gap: 18px;
+  }
+
+  .work-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .work-card {
+    padding: 20px 0 24px;
+  }
+
+  .work-card::after {
+    display: none;
+  }
+
+  .work-card__foot {
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 18px;
+    align-items: flex-start;
+  }
+}

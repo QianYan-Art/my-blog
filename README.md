@@ -48,13 +48,19 @@ npm run dev
 
 默认端口 `3000`（`server.js` 控制），可用 `node server.js --port=3777` 或环境变量 `PORT` 覆盖。
 
+## 维护公共导航和页脚
+
+公共导航和页脚以 `index.html` 中的 `header.site-nav`、`footer.site-footer` 为准。改完后执行 `npm run sync:shell`，再执行 `npm run check`。生成的 HTML 可以直接静态托管，不依赖浏览器脚本加载导航。
+
+每页保留自己的栏目副标题。文章列表、项目和关于页按路径标记当前栏目，详情页由 `home.js` 标记文章栏目。详情页保留文章日期，关于页、项目页和详情页的页脚不加入场动画。若同步改动了文章模板，发布时需重新生成文章。
+
 ## 代码检查
 
 ```powershell
 npm run check
 ```
 
-该命令会对仓库内 JS 文件执行语法检查，并运行分页、搜索、列表状态恢复、六处页脚备案一致性、服务器同步故障回退、同步保留占位说明、短链接与目录变更，以及文章按需加载和字体并行加载的回归测试。也可单独执行 `npm test`；同步回归需要 Bash，Windows 使用 Git for Windows 的 Bash。测试通过临时目录和命令替身隔离，不连接生产服务器或 GitHub。
+该命令先检查公共导航和页脚是否已同步，再对仓库内 JS 文件执行语法检查，并运行分页、搜索、列表状态恢复、六处页脚备案一致性、服务器同步故障回退、同步保留占位说明、短链接与目录变更，以及文章按需加载和字体并行加载的回归测试。也可单独执行 `npm test`；同步回归需要 Bash，Windows 使用 Git for Windows 的 Bash。测试通过临时目录和命令替身隔离，不连接生产服务器或 GitHub。
 
 ## 同步文章
 
@@ -90,7 +96,8 @@ npm run sync:kbase
 - `assets/vendor/`：本地化的 MathJax 与 highlight.js
 - `scripts/sync-kbase.js`：知识库文章同步与静态页生成（文章页模板内嵌于此）
 - `scripts/bump-assets-version.js`：一键刷新全站 `?v=` 缓存版本号（含 vendor 引用）
-- `scripts/build-fonts.js`：从 @fontsource 包重新生成 `assets/fonts` 与 `fonts.css`
+- `scripts/sync-shell.js`：同步公共导航和页脚，传入 `--check` 只检查差异
+- `scripts/build-fonts.js`：从 @fontsource 包生成临时字体目录和样式表，检查 woff2 文件头与长度后替换正式产物。若回滚失败，按报错路径找回原字体目录
 - `scripts/test-article-pagination.js`：分页、筛选、搜索与返回状态的逻辑回归测试
 - `scripts/test-footer.js`：静态页面与文章模板的备案编号、查询链接、安全属性、邮箱及图标一致性检查
 - `scripts/test-sync-placeholder.js`：在临时目录运行同步脚本副本，验证整体替换文章目录时保留占位说明
@@ -99,6 +106,12 @@ npm run sync:kbase
 - `ops/blog-sync-kbase.sh`：服务器定时同步脚本模板
 - `assets/data/README.md`：文章索引生成产物的占位说明
 - `posts/kbase/README.md`：文章详情页生成目录的占位说明
+
+## 页面样式与同步恢复
+
+公共组件由 `components.css` 提供。文章列表、项目页、404 和详情页在其后加载 `articles.css`，复用双栏或标签样式。项目页与 404 另加载 `projects.css`，详情页另加载 `post.css`，关于页单独加载 `about.css`。各页保持直接引用样式表，避免串行请求。
+
+同步会先在独立目录生成文章，再持锁替换文章和索引。普通文件操作失败时按逆序恢复。若进程被强制终止或回滚失败，先确认没有同步在运行，检查 `.tmp/kbase-sync/run-*` 中的备份与站点现有文章和索引是否配套。恢复完整后才能移除空的 `.tmp/kbase-sync/.commit.lock` 目录并重试。目录和索引分步替换，读取端可能短暂看到不同版本。
 
 ## 缓存版本号
 

@@ -11,7 +11,7 @@ SYNC_LOG_PREFIX="[blog-sync]"
 TEMP_DIR=""
 
 umask 002
-# Pin system node so cron, hermes, and manual runs use the same runtime.
+# Pin system node so cron, lyrabot, and manual runs use the same runtime.
 export PATH="/usr/bin:/bin:${PATH:-}"
 
 log() {

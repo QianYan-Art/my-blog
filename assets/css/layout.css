@@ -73,20 +73,6 @@
   .plate-pane { padding-left: calc(var(--hero-gap) / 2 + 8px); }
 }
 
-/* ---- Home sections ---- */
-
-.home-section {
-  padding-block: var(--space-6);
-}
-
-/* ---- List resets ---- */
-
-.archive-list,
-.project-index {
-  list-style: none;
-  padding: 0;
-}
-
 /* ---- Responsive breakpoints ---- */
 
 /* 窄平板：标题最小字号固定，给左栏留足空间，避免插图贴近标题 */
