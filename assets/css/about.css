@@ -58,7 +58,7 @@
 .letter-paper {
   margin: 0;
   --col-w: clamp(40px, 3.3vw, 50px);
-  --col-h: clamp(318px, 26vw, 372px);
+  --col-h: clamp(318px, 25vw, 456px);
 }
 
 .letter-paper__head {
@@ -117,11 +117,11 @@
 .letter-paper__col {
   writing-mode: vertical-rl;
   display: flex;
-  width: var(--col-w);
+  width: 12.5%;
   height: var(--col-h);
-  padding-inline: 0.8em;
+  padding-inline: 0.65em;
   font-family: var(--font-serif-zh);
-  font-size: clamp(18px, 1.45vw, 22px);
+  font-size: clamp(18px, 1.45vw, 25px);
   font-weight: 500;
   align-items: center;
   line-height: 1.4;
@@ -137,16 +137,12 @@
   border-right: 1px solid rgba(var(--verm-rgb), 0.32);
 }
 
-/* 桌面眉题铺满右栏，八列均分纸面，超宽屏限制栏距。 */
+/* 桌面端不设硬上限：外框略窄于上方 Lines — 常念 中间横线，随横线等比舒展。 */
 @media (width > 900px) {
   .letter-paper__sheet {
-    width: min(100%, 646px);
-    align-self: flex-end;
-    margin-inline-start: auto;
-  }
-
-  .letter-paper__col {
-    width: 12.5%;
+    width: auto;
+    align-self: stretch;
+    margin-inline: clamp(54px, 4.4vw, 72px) clamp(40px, 3.6vw, 60px);
   }
 }
 
@@ -416,6 +412,7 @@
   }
 
   .letter-paper__sheet {
+    width: min(100%, 440px);
     margin-inline: auto;
   }
 }
@@ -442,12 +439,24 @@
   }
 
   .letter-paper {
-    --col-w: 38px;
-    --col-h: 300px;
+    --col-h: clamp(268px, 74vw, 312px);
+  }
+
+  .letter-paper__sheet {
+    width: min(calc(100% - 20px), 360px);
   }
 
   .letter-paper__col {
-    font-size: 17px;
+    font-size: clamp(14px, 4.3vw, 17px);
+    padding-inline: 0.45em;
+  }
+
+  .letter-paper__seal {
+    left: -10px;
+    bottom: -10px;
+    width: 26px;
+    height: 26px;
+    font-size: 16px;
   }
 
   .shelf-list {
@@ -461,16 +470,6 @@
 }
 
 @media (max-width: 380px) {
-  .letter-paper {
-    --col-w: 32px;
-    --col-h: 280px;
-  }
-
-  .letter-paper__col {
-    font-size: 15px;
-    padding-inline: 0.7em;
-  }
-
   .service-list .shelf-list__label { width: 8em; }
 
   .service-list__url {

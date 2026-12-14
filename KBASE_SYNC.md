@@ -29,12 +29,12 @@ QianYan-KBase/public
 
 其中：
 
-- `public/my_local` 会显示为“本机”
+- `public/my_local` 会显示为“本地”
 - `public/my_server` 会显示为“服务器”
 - `public/my_station` 会显示为“工作站”
 - `private` 目录不会被同步到博客
 
-分类名称、筛选按钮顺序和二三级目录（如 `a-config`、`d-tencent`、`archived`）的显示名都只在 `scripts/sync-kbase.js` 的 `KBASE_ROOTS` 与 `DIRECTORY_LABELS` 中维护。同步时会把分类顺序写进索引的 `categories` 字段，前端按它排列筛选按钮，不再另外硬编码。新建目录未登记显示名时，会去掉字母前缀后直接显示英文目录名，同步不会失败；需要中文名时在 `DIRECTORY_LABELS` 里补一项即可。
+分类名称与筛选按钮顺序只在 `scripts/sync-kbase.js` 的 `KBASE_ROOTS` 中维护，同步时会写入索引的 `categories` 字段，前端按它排列筛选按钮。二三级目录（如 `a-config`、`d-tencent`、`archived`）会去掉排序用的单字母前缀，按原英文目录名自动转为大驼峰（如 `Config`、`Tencent`、`Archived`）显示，仅少数专有缩写和复合品牌词在 `DIRECTORY_CASING` 中保留固定大小写（如 `FRP`、`OpenSource`、`Web2API`），新建目录无需额外登记即可自动生效。
 
 ### 文章地址与目录变更
 

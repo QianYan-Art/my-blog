@@ -82,18 +82,18 @@ withTempDir("blog-sync-slugs-", (scratch) => {
 
   const taxonomy = createSyncFixture(scratch, "taxonomy");
   taxonomy.writeKbase(path.join("public", "my_station", "a-worker", "archived", "2026-03-01_工作站旧记录.md"), "# 工作站旧记录\n\n正文内容。\n");
-  taxonomy.writeKbase(path.join("public", "my_server", "z-newhost", "2026-03-02_新主机.md"), "# 新主机\n\n正文内容。\n");
-  taxonomy.writeKbase(path.join("public", "my_local", "a-config", "2026-03-03_本机配置.md"), "# 本机配置\n\n正文内容。\n");
+  taxonomy.writeKbase(path.join("public", "my_server", "z-new-host", "frp", "2026-03-02_新主机.md"), "# 新主机\n\n正文内容。\n");
+  taxonomy.writeKbase(path.join("public", "my_local", "c-project", "opensource", "2026-03-03_本机配置.md"), "# 本机配置\n\n正文内容。\n");
   taxonomy.runSync();
   const taxonomyIndex = taxonomy.readIndex();
   const byTitle = (title) => taxonomyIndex.articles.find((article) => article.title === title);
-  assert.deepStrictEqual(taxonomyIndex.categories, ["本机", "服务器", "工作站"], "索引应按固定顺序列出分类");
+  assert.deepStrictEqual(taxonomyIndex.categories, ["本地", "服务器", "工作站"], "索引应按固定顺序列出分类");
   assert.deepStrictEqual(taxonomyIndex.groups, { local: 1, server: 1, station: 1 });
   const station = byTitle("工作站旧记录");
   assert.strictEqual(station.category, "工作站", "my_station 应独立归为工作站分类");
-  assert.deepStrictEqual(station.tags, ["Windows", "归档"], "目录标签应显示中文名而不是英文目录名");
-  assert.deepStrictEqual(byTitle("本机配置").tags, ["本机配置"]);
-  assert.deepStrictEqual(byTitle("新主机").tags, ["newhost"], "未登记的目录应去掉字母前缀后显示");
+  assert.deepStrictEqual(station.tags, ["Worker", "Archived"], "目录标签应去掉字母前缀并转为大驼峰原目录名");
+  assert.deepStrictEqual(byTitle("本机配置").tags, ["Project", "OpenSource"], "复合目录名应按大驼峰或专有大小写显示");
+  assert.deepStrictEqual(byTitle("新主机").tags, ["NewHost", "FRP"], "连字符目录名应转为大驼峰，缩写保留大写");
 
   // 摘要：优先取文档头的介绍段，统一长度，不在名字里的点上断句。
   const summaryFixture = createSyncFixture(scratch, "summary");

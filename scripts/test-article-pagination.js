@@ -412,19 +412,19 @@ function testPostBackReferrer() {
 }
 
 async function testFilterOrderFollowsIndex() {
-  const articles = ['工作站', '本机', '服务器', '本机'].map((category, index) => ({
+  const articles = ['工作站', '本地', '服务器', '本地'].map((category, index) => ({
     id: String(index + 1), title: '文章 ' + (index + 1), summary: '', category, tags: [], date: '', href: '/posts/kbase/' + (index + 1) + '.html'
   }));
-  const harness = createHarness({ articles, categories: ['本机', '服务器', '工作站'] });
+  const harness = createHarness({ articles, categories: ['本地', '服务器', '工作站'] });
   await flush();
   const buttons = harness.document.filters.querySelectorAll('.article-filter');
-  assert.deepStrictEqual(buttons.map((button) => button.dataset.filter), ['all', '本机', '服务器', '工作站'], '筛选按钮应按索引给出的分类顺序排列');
+  assert.deepStrictEqual(buttons.map((button) => button.dataset.filter), ['all', '本地', '服务器', '工作站'], '筛选按钮应按索引给出的分类顺序排列');
   const countOf = (filter) => buttons.find((button) => button.dataset.filter === filter).querySelector('.article-filter__count').textContent;
-  assert.deepStrictEqual(['all', '本机', '服务器', '工作站'].map(countOf), ['4', '2', '1', '1'], '筛选按钮应显示各分类篇数');
+  assert.deepStrictEqual(['all', '本地', '服务器', '工作站'].map(countOf), ['4', '2', '1', '1'], '筛选按钮应显示各分类篇数');
 
   const dated = articles.map((item, index) => Object.assign({}, item, { date: index === 0 ? '2026-03-01' : '2025-05-01' }));
   // 搜索词会匹配日期，借它把结果收窄到 2025 年；篇数应只统计收窄后的文章。
-  const narrowed = createHarness({ articles: dated, categories: ['本机', '服务器', '工作站'], search: '?q=2025' });
+  const narrowed = createHarness({ articles: dated, categories: ['本地', '服务器', '工作站'], search: '?q=2025' });
   await flush();
   const narrowedButtons = narrowed.document.filters.querySelectorAll('.article-filter');
   const station = narrowedButtons.find((button) => button.dataset.filter === '工作站');
@@ -433,7 +433,7 @@ async function testFilterOrderFollowsIndex() {
   assert.ok(station.classList.contains('is-empty'), '收窄后没有文章的分类应标记为空');
   assert.strictEqual(station.attributes['aria-label'], '工作站，0 篇');
 
-  const yearly = createHarness({ articles: dated, categories: ['本机', '服务器', '工作站'], search: '?year=2025' });
+  const yearly = createHarness({ articles: dated, categories: ['本地', '服务器', '工作站'], search: '?year=2025' });
   await flush();
   const yearButtons = yearly.document.filters.querySelectorAll('.article-filter');
   assert.strictEqual(yearButtons[0].querySelector('.article-filter__count').textContent, '3', '篇数应随年份变化');
@@ -448,7 +448,7 @@ async function testFilterOrderFollowsIndex() {
 
   const legacy = createHarness({ articles });
   await flush();
-  assert.deepStrictEqual(legacy.document.filters.querySelectorAll('.article-filter').map((button) => button.dataset.filter), ['all', '工作站', '本机', '服务器'], '旧索引没有分类顺序时按文章出现顺序');
+  assert.deepStrictEqual(legacy.document.filters.querySelectorAll('.article-filter').map((button) => button.dataset.filter), ['all', '工作站', '本地', '服务器'], '旧索引没有分类顺序时按文章出现顺序');
 }
 
 async function main() {

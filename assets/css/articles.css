@@ -398,7 +398,6 @@
   font-size: var(--text-micro);
   letter-spacing: 0.12em;
   color: var(--mist);
-  text-transform: uppercase;
 }
 
 .article-card__tags span + span {

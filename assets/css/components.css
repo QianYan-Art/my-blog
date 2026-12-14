@@ -866,7 +866,8 @@
 @media (max-width: 720px) {
   .site-nav {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
     padding-top: 8px;
   }
 
@@ -888,20 +889,26 @@
   }
 
   .site-nav__github-mobile {
+    position: relative;
     display: grid;
     place-items: center;
     justify-self: end;
-    width: 44px;
+    width: 18px;
     height: 44px;
-    justify-items: end;
+  }
+
+  /* 布局按 18px 图标可视宽度占位以保证导航视觉居中，同时保留 44px 触控热区。 */
+  .site-nav__github-mobile::before {
+    content: "";
+    position: absolute;
+    inset: 0 -10px 0 -16px;
   }
 
   .site-nav__links {
+    justify-self: center;
     gap: clamp(4px, 3vw, 22px);
     margin: 0;
   }
-
-  .site-nav__links a { font-weight: 500; }
 
   .status-bar {
     flex-wrap: wrap;

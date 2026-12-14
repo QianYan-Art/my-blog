@@ -201,41 +201,35 @@ async function readGithubCommitDate(repoPath) {
 
 // KBase 顶层目录与博客分类的唯一对照表，数组顺序即前端筛选按钮顺序。
 const KBASE_ROOTS = [
-  { pattern: /^(my[-_]local|local)$/i, category: "本机", sourceType: "local", fallbackSection: "Local Notes" },
+  { pattern: /^(my[-_]local|local)$/i, category: "本地", sourceType: "local", fallbackSection: "Local Notes" },
   { pattern: /^(my[-_]server|server)$/i, category: "服务器", sourceType: "server", fallbackSection: "Server Notes" },
   { pattern: /^(my[-_]station|station)$/i, category: "工作站", sourceType: "station", fallbackSection: "Station Notes" }
 ];
 const KBASE_FALLBACK_ROOT = { category: "知识库", sourceType: "public", fallbackSection: "Public Notes" };
 
-// KBase 目录统一为“字母前缀-英文短名”，这里给出博客上显示的名称；
-// 未登记的目录去掉字母前缀后原样显示，新建目录不会因此同步失败。
-const DIRECTORY_LABELS = {
-  "config": "本机配置",
-  "journal": "学习记录",
-  "project": "项目创建",
-  "software": "软件",
-  "opensource": "开源",
-  "initial": "初始化",
-  "node": "节点",
-  "record": "仅记录",
+// KBase 目录统一为“字母前缀-英文短名”，去掉排序前缀后按大驼峰显示；
+// 仅对专有缩写与复合品牌词保留固定大小写，新建目录自动按分隔符转大驼峰。
+const DIRECTORY_CASING = {
+  "opensource": "OpenSource",
   "geelinx": "GeeLinx",
-  "tencent": "腾讯云",
-  "blog": "博客",
   "frp": "FRP",
-  "tangyuge": "Tangyuge",
   "web2api": "Web2API",
   "racknerd": "RackNerd",
-  "netcup": "NetCup",
-  "oracle": "Oracle",
-  "worker": "Windows",
-  "kit": "边缘设备",
-  "archived": "归档"
+  "netcup": "NetCup"
 };
+
+function toPascalSegment(value) {
+  return String(value || "")
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join("");
+}
 
 function directoryLabel(name) {
   const cleaned = cleanDisplayTitle(name);
   const key = cleaned.replace(/^[a-z]-(?=[^-])/i, "");
-  return DIRECTORY_LABELS[key.toLowerCase()] || key;
+  return DIRECTORY_CASING[key.toLowerCase()] || toPascalSegment(key);
 }
 
 function kbaseSection(relativePath) {
@@ -526,9 +520,9 @@ function renderPost(article, markdown) {
       svg: { fontCache: "global" }
     };
   </script>
-  <script defer src="/assets/vendor/mathjax/tex-svg.js?v=20261214k"></script>` : "";
+  <script defer src="/assets/vendor/mathjax/tex-svg.js?v=20261214l"></script>` : "";
   const highlightAsset = content.includes("<pre><code")
-    ? `<script src="/assets/vendor/highlight/highlight.min.js?v=20261214k"></script>`
+    ? `<script src="/assets/vendor/highlight/highlight.min.js?v=20261214l"></script>`
     : "";
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -540,14 +534,14 @@ function renderPost(article, markdown) {
   <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg?v=20260526a">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png?v=20260526a">
   <link rel="shortcut icon" href="/assets/img/favicon-32.png?v=20260526a">
-  <link rel="stylesheet" href="/assets/css/fonts.css?v=20261214k">
-  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261214k">
-  <link rel="stylesheet" href="/assets/css/base.css?v=20261214k">
-  <link rel="stylesheet" href="/assets/css/layout.css?v=20261214k">
-  <link rel="stylesheet" href="/assets/css/components.css?v=20261214k">
-  <link rel="stylesheet" href="/assets/css/articles.css?v=20261214k">
-  <link rel="stylesheet" href="/assets/css/post.css?v=20261214k">
-  <link rel="stylesheet" href="/assets/css/motion.css?v=20261214k">
+  <link rel="stylesheet" href="/assets/css/fonts.css?v=20261214l">
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=20261214l">
+  <link rel="stylesheet" href="/assets/css/base.css?v=20261214l">
+  <link rel="stylesheet" href="/assets/css/layout.css?v=20261214l">
+  <link rel="stylesheet" href="/assets/css/components.css?v=20261214l">
+  <link rel="stylesheet" href="/assets/css/articles.css?v=20261214l">
+  <link rel="stylesheet" href="/assets/css/post.css?v=20261214l">
+  <link rel="stylesheet" href="/assets/css/motion.css?v=20261214l">
   ${mathAssets}
 </head>
 <body class="page page--articles">
@@ -595,9 +589,9 @@ function renderPost(article, markdown) {
       </div>
     </div>
   </footer>
-  <script src="/assets/js/home.js?v=20261214k"></script>
+  <script src="/assets/js/home.js?v=20261214l"></script>
   ${highlightAsset}
-  <script src="/assets/js/post.js?v=20261214k"></script>
+  <script src="/assets/js/post.js?v=20261214l"></script>
 </body>
 </html>`;
 }
