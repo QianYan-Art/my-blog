@@ -17,15 +17,16 @@ const MIME = {
   ".woff2": "font/woff2",
 };
 
+// 让总数占三位、各分类占两位，覆盖窄屏下的实际排版。
 const SAMPLE_ARTICLES = {
   updatedAt: "2026-12-14T00:00:00.000Z",
   categories: ["本地", "服务器", "工作站"],
-  groups: { local: 1, server: 1, station: 1 },
+  groups: { local: 40, server: 40, station: 40 },
   articles: [
     { id: "a1", title: "示例文章一", summary: "示例摘要。", category: "本地", tags: ["Config"], date: "2026-12-01", href: "/posts/kbase/a1.html", words: 800, readingTime: "2 min" },
     { id: "a2", title: "示例文章二", summary: "示例摘要。", category: "服务器", tags: ["Tencent", "Blog"], date: "2026-11-01", href: "/posts/kbase/a2.html", words: 900, readingTime: "3 min" },
     { id: "a3", title: "示例文章三", summary: "示例摘要。", category: "工作站", tags: ["Worker"], date: "2025-10-01", href: "/posts/kbase/a3.html", words: 700, readingTime: "2 min" },
-  ],
+  ].flatMap((article) => Array.from({ length: 40 }, (_, i) => ({ ...article, id: article.id + "-" + i }))),
 };
 
 function findBrowser() {
@@ -187,6 +188,8 @@ async function main() {
     for (const vp of [
       { name: "桌面 1440", width: 1440, height: 900, mobile: false },
       { name: "手机 390", width: 390, height: 844, mobile: true },
+      { name: "手机 360", width: 360, height: 800, mobile: true },
+      { name: "手机 320", width: 320, height: 640, mobile: true },
     ]) {
       await cdp.send("Emulation.setDeviceMetricsOverride", {
         width: vp.width,
@@ -210,6 +213,12 @@ async function main() {
         const collapsedIconY = cy(lens);
 
         const searchEl = document.querySelector(".article-search");
+        const searchBox = searchEl.getBoundingClientRect();
+        const counts = Array.from(document.querySelectorAll(".article-filter__count"), (el) => {
+          const box = el.getBoundingClientRect();
+          const visible = el.checkVisibility({ visibilityProperty: true }) && box.width > 0 && box.left >= 0 && box.right <= innerWidth;
+          return visible && (box.right <= searchBox.left || box.left >= searchBox.right) ? el.innerText : "";
+        });
         searchEl.classList.add("is-open");
         const input = document.querySelector("#articleSearch");
         const clearBtn = document.querySelector("#articleSearchClear");
@@ -231,9 +240,10 @@ async function main() {
           ? Math.round((((ghSvg.top + ghSvg.bottom) / 2) - ((firstLink.top + firstLink.bottom) / 2)) * 10) / 10
           : 0;
 
-        return { collapsedDiff, openShift, inputDiff, clearDiff, mobileGapDiff, mobileGhYDiff };
+        return { counts, collapsedDiff, openShift, inputDiff, clearDiff, mobileGapDiff, mobileGhYDiff };
       })()`);
 
+      assert.deepStrictEqual(blog.counts, ["120", "40", "40", "40"], `${vp.name} 应显示全部和各分类篇数，且不与搜索按钮重叠`);
       assertAligned(
         `${vp.name} 搜索放大镜镜圈与分类页签文字视觉中心`,
         blog.collapsedDiff,

@@ -263,7 +263,8 @@
 
   .article-filters {
     flex: 1;
-    gap: 0;
+    flex-wrap: wrap;
+    gap: 0 12px;
     justify-content: space-between;
   }
 
@@ -280,8 +281,13 @@
   .archive-page .article-search input { font-size: 16px; }
 }
 
-@media (max-width: 360px) {
-  .article-filter__count { display: none; }
+@media (max-width: 340px) {
+  .article-filter {
+    font-size: 14px;
+    letter-spacing: normal;
+  }
+
+  .article-filter__count { margin-left: 2px; }
 }
 
 .page--articles .article-search__clear[hidden] {
